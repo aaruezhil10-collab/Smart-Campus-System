@@ -359,9 +359,41 @@ body { overflow:auto; }
 .report-card { transition:.2s ease; }
 .report-card:hover { transform:translateY(-3px); box-shadow:0 16px 42px rgba(15,35,63,.1); }
 
+/* Sidebar and Mobile Overlay Styling */
+#sidebarOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(7, 21, 40, 0.6);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
 @media(max-width:1023px){
-  #sidebar.open { transform:translateX(0); }
-  #sidebarOverlay.open { display:block!important; }
+  #sidebar {
+    transform: translateX(-100%);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  #sidebar.open {
+    transform: translateX(0) !important;
+  }
+  #sidebarOverlay.open {
+    display: block !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+}
+
+@media(min-width:1024px){
+  #sidebar {
+    transform: translateX(0) !important;
+  }
+  #sidebarOverlay {
+    display: none !important;
+  }
 }
 
 /* ─── Dashboard Responsive: Tablet → Phone ─── */
@@ -452,7 +484,12 @@ body { overflow:auto; }
 @media(prefers-reduced-motion:reduce){ * { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; } }
 
 /* Performance & Rendering Optimizations for Low-End & High-End Devices */
-#sidebar, .modal-panel, .toast, #loadingScreen {
+#sidebar {
+  will-change: transform;
+  backface-visibility: hidden;
+}
+
+.modal-panel, .toast, #loadingScreen {
   will-change: transform, opacity;
   transform: translateZ(0);
   backface-visibility: hidden;

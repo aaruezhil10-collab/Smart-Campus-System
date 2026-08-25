@@ -623,8 +623,20 @@ async function handleAction(action, element, clickTarget) {
   }catch(error){toast(error.message,'error');}
 }
 
-function openSidebar(){$('#sidebar').classList.add('open');$('#sidebarOverlay').classList.add('open');}
-function closeSidebar(){$('#sidebar').classList.remove('open');$('#sidebarOverlay').classList.remove('open');}
+function openSidebar() {
+  const sidebar = $('#sidebar');
+  const overlay = $('#sidebarOverlay');
+  if (sidebar) sidebar.classList.add('open');
+  if (overlay) overlay.classList.add('open');
+  document.body.classList.add('overflow-hidden', 'lg:overflow-auto');
+}
+function closeSidebar() {
+  const sidebar = $('#sidebar');
+  const overlay = $('#sidebarOverlay');
+  if (sidebar) sidebar.classList.remove('open');
+  if (overlay) overlay.classList.remove('open');
+  document.body.classList.remove('overflow-hidden', 'lg:overflow-auto');
+}
 
 function fillDemo() {
   const role=state.loginRole; $('#loginEmail').value=role==='warden'?'warden@smartstay.edu':'arun@smartstay.edu'; $('#loginPassword').value=role==='warden'?'Warden@123':'Student@123'; $('#loginPassword').focus();
@@ -733,11 +745,23 @@ async function initialize() {
   }
 }
 
-document.addEventListener('click',(event)=>{
-  const roleButton=event.target.closest('[data-login-role]');if(roleButton){selectLoginRole(roleButton.dataset.loginRole);return;}
-  const nav=event.target.closest('[data-view]');if(nav){navigate(nav.dataset.view);return;}
-  const filter=event.target.closest('[data-filter-status]');if(filter){state.filters.status=filter.dataset.filterStatus;renderFilter();return;}
-  const action=event.target.closest('[data-action]');if(action)handleAction(action.dataset.action, action, event.target);
+document.addEventListener('click', (event) => {
+  const sidebar = $('#sidebar');
+  if (sidebar && sidebar.classList.contains('open')) {
+    if (!event.target.closest('#sidebar') && !event.target.closest('[data-action="open-sidebar"]')) {
+      closeSidebar();
+      return;
+    }
+  }
+
+  const roleButton = event.target.closest('[data-login-role]');
+  if (roleButton) { selectLoginRole(roleButton.dataset.loginRole); return; }
+  const nav = event.target.closest('[data-view]');
+  if (nav) { navigate(nav.dataset.view); return; }
+  const filter = event.target.closest('[data-filter-status]');
+  if (filter) { state.filters.status = filter.dataset.filterStatus; renderFilter(); return; }
+  const action = event.target.closest('[data-action]');
+  if (action) handleAction(action.dataset.action, action, event.target);
 });
 document.addEventListener('submit',(event)=>{const form=event.target.closest('[data-form]');if(form){event.preventDefault();submitForm(form);}});
 document.addEventListener('keydown',(event)=>{if(event.key==='Escape'){if($('#confirmRoot').innerHTML)return;if($('#modalRoot').innerHTML)closeModal();else closeSidebar();}});
