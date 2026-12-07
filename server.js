@@ -94,26 +94,29 @@ async function seedMemory() {
   const studentPass = await bcrypt.hash('Student@123', 12);
 
   memory.rooms = [
-    { _id: id('room', 1), number: 'A-101', block: 'A Block', floor: 1, type: 'Double', capacity: 2, amenities: ['Wi-Fi', 'Study table', 'Attached bath'], status: 'Occupied', createdAt: iso(now - 80 * day) },
-    { _id: id('room', 2), number: 'A-102', block: 'A Block', floor: 1, type: 'Double', capacity: 2, amenities: ['Wi-Fi', 'Study table'], status: 'Occupied', createdAt: iso(now - 80 * day) },
-    { _id: id('room', 3), number: 'A-103', block: 'A Block', floor: 1, type: 'Triple', capacity: 3, amenities: ['Wi-Fi', 'Balcony', 'Study table'], status: 'Available', createdAt: iso(now - 80 * day) },
-    { _id: id('room', 4), number: 'A-201', block: 'A Block', floor: 2, type: 'Single', capacity: 1, amenities: ['Wi-Fi', 'Attached bath'], status: 'Occupied', createdAt: iso(now - 80 * day) },
-    { _id: id('room', 5), number: 'B-101', block: 'B Block', floor: 1, type: 'Double', capacity: 2, amenities: ['Wi-Fi', 'Study table'], status: 'Available', createdAt: iso(now - 75 * day) },
-    { _id: id('room', 6), number: 'B-102', block: 'B Block', floor: 1, type: 'Four Sharing', capacity: 4, amenities: ['Wi-Fi', 'Balcony', 'Common bath'], status: 'Occupied', createdAt: iso(now - 75 * day) },
-    { _id: id('room', 7), number: 'B-201', block: 'B Block', floor: 2, type: 'Triple', capacity: 3, amenities: ['Wi-Fi', 'Study table'], status: 'Maintenance', createdAt: iso(now - 75 * day) },
-    { _id: id('room', 8), number: 'C-101', block: 'C Block', floor: 1, type: 'Double', capacity: 2, amenities: ['Wi-Fi', 'Attached bath', 'AC'], status: 'Available', createdAt: iso(now - 60 * day) }
+    { _id: id('room', 1), number: 'A-101', block: 'A Block', floor: 1, type: 'Double', gender: 'Male', capacity: 2, amenities: ['Wi-Fi', 'Study table', 'Attached bath'], status: 'Occupied', createdAt: iso(now - 80 * day) },
+    { _id: id('room', 2), number: 'A-102', block: 'A Block', floor: 1, type: 'Double', gender: 'Male', capacity: 2, amenities: ['Wi-Fi', 'Study table'], status: 'Occupied', createdAt: iso(now - 80 * day) },
+    { _id: id('room', 3), number: 'A-103', block: 'A Block', floor: 1, type: 'Triple', gender: 'Male', capacity: 3, amenities: ['Wi-Fi', 'Balcony', 'Study table'], status: 'Available', createdAt: iso(now - 80 * day) },
+    { _id: id('room', 4), number: 'A-201', block: 'A Block', floor: 2, type: 'Single', gender: 'Male', capacity: 1, amenities: ['Wi-Fi', 'Attached bath'], status: 'Available', createdAt: iso(now - 80 * day) },
+    { _id: id('room', 5), number: 'B-101', block: 'B Block', floor: 1, type: 'Double', gender: 'Female', capacity: 2, amenities: ['Wi-Fi', 'Study table'], status: 'Occupied', createdAt: iso(now - 75 * day) },
+    { _id: id('room', 6), number: 'B-102', block: 'B Block', floor: 1, type: 'Four Sharing', gender: 'Female', capacity: 4, amenities: ['Wi-Fi', 'Balcony', 'Common bath'], status: 'Available', createdAt: iso(now - 75 * day) },
+    { _id: id('room', 7), number: 'B-201', block: 'B Block', floor: 2, type: 'Triple', gender: 'Female', capacity: 3, amenities: ['Wi-Fi', 'Study table'], status: 'Maintenance', createdAt: iso(now - 75 * day) },
+    { _id: id('room', 8), number: 'C-101', block: 'C Block', floor: 1, type: 'Double', gender: 'Female', capacity: 2, amenities: ['Wi-Fi', 'Attached bath', 'AC'], status: 'Available', createdAt: iso(now - 60 * day) }
   ];
 
   memory.users = [
     { _id: id('user', 1), name: 'Dr. Meera Nair', email: 'warden@smartstay.edu', password: wardenPass, role: 'warden', phone: '+91 98765 10001', active: true, createdAt: iso(now - 400 * day) },
-    { _id: id('user', 2), name: 'Arun Kumar', email: 'arun@smartstay.edu', password: studentPass, role: 'student', studentId: 'SH2026001', phone: '+91 98765 21001', course: 'B.Tech Computer Science', year: '3rd Year', guardianName: 'R. Senthil Kumar', guardianPhone: '+91 98430 12001', address: 'Erode, Tamil Nadu', roomId: id('room', 1), active: true, createdAt: iso(now - 180 * day) },
-    { _id: id('user', 3), name: 'Priya Sharma', email: 'priya@smartstay.edu', password: studentPass, role: 'student', studentId: 'SH2026002', phone: '+91 98765 21002', course: 'B.Com Finance', year: '2nd Year', guardianName: 'Anil Sharma', guardianPhone: '+91 98430 12002', address: 'Kochi, Kerala', roomId: id('room', 1), active: true, createdAt: iso(now - 170 * day) },
-    { _id: id('user', 4), name: 'Rahul Verma', email: 'rahul@smartstay.edu', password: studentPass, role: 'student', studentId: 'SH2026003', phone: '+91 98765 21003', course: 'B.Sc Physics', year: '1st Year', guardianName: 'Mahesh Verma', guardianPhone: '+91 98430 12003', address: 'Salem, Tamil Nadu', roomId: id('room', 2), active: true, createdAt: iso(now - 160 * day) },
-    { _id: id('user', 5), name: 'Nisha Patel', email: 'nisha@smartstay.edu', password: studentPass, role: 'student', studentId: 'SH2026004', phone: '+91 98765 21004', course: 'BBA', year: '2nd Year', guardianName: 'Jignesh Patel', guardianPhone: '+91 98430 12004', address: 'Ahmedabad, Gujarat', roomId: id('room', 2), active: true, createdAt: iso(now - 145 * day) },
-    { _id: id('user', 6), name: 'Aisha Khan', email: 'aisha@smartstay.edu', password: studentPass, role: 'student', studentId: 'SH2026005', phone: '+91 98765 21005', course: 'B.Arch', year: '4th Year', guardianName: 'Faisal Khan', guardianPhone: '+91 98430 12005', address: 'Mysuru, Karnataka', roomId: id('room', 4), active: true, createdAt: iso(now - 140 * day) },
-    { _id: id('user', 7), name: 'Vikram Singh', email: 'vikram@smartstay.edu', password: studentPass, role: 'student', studentId: 'SH2026006', phone: '+91 98765 21006', course: 'B.Tech Mechanical', year: '3rd Year', guardianName: 'Rajan Singh', guardianPhone: '+91 98430 12006', address: 'Jaipur, Rajasthan', roomId: id('room', 6), active: true, createdAt: iso(now - 130 * day) },
-    { _id: id('user', 8), name: 'Divya Raj', email: 'divya@smartstay.edu', password: studentPass, role: 'student', studentId: 'SH2026007', phone: '+91 98765 21007', course: 'MCA', year: '1st Year', guardianName: 'Suresh Raj', guardianPhone: '+91 98430 12007', address: 'Madurai, Tamil Nadu', roomId: id('room', 6), active: true, createdAt: iso(now - 120 * day) },
-    { _id: id('user', 9), name: 'Karthik Iyer', email: 'karthik@smartstay.edu', password: studentPass, role: 'student', studentId: 'SH2026008', phone: '+91 98765 21008', course: 'B.Sc Mathematics', year: '2nd Year', guardianName: 'Ganesh Iyer', guardianPhone: '+91 98430 12008', address: 'Coimbatore, Tamil Nadu', roomId: null, active: true, createdAt: iso(now - 110 * day) }
+    { _id: id('user', 2), name: 'Dhanush', email: 'dhanush@smartstay.edu', password: studentPass, role: 'student', gender: 'Male', programLevel: 'UG', studentId: 'SH2026001', phone: '+91 98765 21001', course: 'B.Tech Computer Science', year: '3rd Year', guardianName: 'R. Senthil Kumar', guardianPhone: '+91 98430 12001', address: 'Erode, Tamil Nadu', roomId: id('room', 1), active: true, createdAt: iso(now - 180 * day) },
+    { _id: id('user', 3), name: 'Aarthi', email: 'aarthi@smartstay.edu', password: studentPass, role: 'student', gender: 'Female', programLevel: 'UG', studentId: 'SH2026002', phone: '+91 98765 21002', course: 'B.Com Finance', year: '2nd Year', guardianName: 'Anil Sharma', guardianPhone: '+91 98430 12002', address: 'Kochi, Kerala', roomId: id('room', 5), active: true, createdAt: iso(now - 170 * day) },
+    { _id: id('user', 4), name: 'Deepeesh', email: 'deepeesh@smartstay.edu', password: studentPass, role: 'student', gender: 'Male', programLevel: 'UG', studentId: 'SH2026003', phone: '+91 98765 21003', course: 'B.Sc Physics', year: '2nd Year', guardianName: 'Mahesh Verma', guardianPhone: '+91 98430 12003', address: 'Salem, Tamil Nadu', roomId: id('room', 1), active: true, createdAt: iso(now - 160 * day) },
+    { _id: id('user', 5), name: 'Jeevitha', email: 'jeevitha@smartstay.edu', password: studentPass, role: 'student', gender: 'Female', programLevel: 'UG', studentId: 'SH2026004', phone: '+91 98765 21004', course: 'BBA', year: '2nd Year', guardianName: 'Jignesh Patel', guardianPhone: '+91 98430 12004', address: 'Coimbatore, Tamil Nadu', roomId: id('room', 5), active: true, createdAt: iso(now - 145 * day) },
+    { _id: id('user', 6), name: 'Vishnu Priya', email: 'vishnupriya@smartstay.edu', password: studentPass, role: 'student', gender: 'Female', programLevel: 'PG', studentId: 'SH2026005', phone: '+91 98765 21005', course: 'M.Sc Computer Science', year: '1st Year', guardianName: 'Rajesh Kannan', guardianPhone: '+91 98430 12005', address: 'Mysuru, Karnataka', roomId: id('room', 6), active: true, createdAt: iso(now - 140 * day) },
+    { _id: id('user', 7), name: 'Saravanan', email: 'saravanan@smartstay.edu', password: studentPass, role: 'student', gender: 'Male', programLevel: 'UG', studentId: 'SH2026006', phone: '+91 98765 21006', course: 'B.Tech Mechanical', year: '3rd Year', guardianName: 'Rajan Singh', guardianPhone: '+91 98430 12006', address: 'Trichy, Tamil Nadu', roomId: id('room', 2), active: true, createdAt: iso(now - 130 * day) },
+    { _id: id('user', 8), name: 'Sumitha', email: 'sumitha@smartstay.edu', password: studentPass, role: 'student', gender: 'Female', programLevel: 'PG', studentId: 'SH2026007', phone: '+91 98765 21007', course: 'MBA', year: '2nd Year', guardianName: 'Suresh Raj', guardianPhone: '+91 98430 12007', address: 'Madurai, Tamil Nadu', roomId: id('room', 8), active: true, createdAt: iso(now - 120 * day) },
+    { _id: id('user', 9), name: 'Suganth', email: 'suganth@smartstay.edu', password: studentPass, role: 'student', gender: 'Male', programLevel: 'PG', studentId: 'SH2026008', phone: '+91 98765 21008', course: 'MCA', year: '1st Year', guardianName: 'Ganesh Iyer', guardianPhone: '+91 98430 12008', address: 'Chennai, Tamil Nadu', roomId: id('room', 2), active: true, createdAt: iso(now - 110 * day) },
+    { _id: id('user', 10), name: 'Sudharsan', email: 'sudharsan@smartstay.edu', password: studentPass, role: 'student', gender: 'Male', programLevel: 'PG', studentId: 'SH2026009', phone: '+91 98765 21009', course: 'M.Tech Data Science', year: '2nd Year', guardianName: 'Murugan S.', guardianPhone: '+91 98430 12009', address: 'Tiruppur, Tamil Nadu', roomId: id('room', 3), active: true, createdAt: iso(now - 100 * day) },
+    { _id: id('user', 11), name: 'Guhan Rohit', email: 'guhanrohit@smartstay.edu', password: studentPass, role: 'student', gender: 'Male', programLevel: 'UG', studentId: 'SH2026010', phone: '+91 98765 21010', course: 'B.Sc Mathematics', year: '1st Year', guardianName: 'Karthikeyan R.', guardianPhone: '+91 98430 12010', address: 'Pollachi, Tamil Nadu', roomId: null, active: true, createdAt: iso(now - 95 * day) },
+    { _id: id('user', 12), name: 'Abi', email: 'abi@smartstay.edu', password: studentPass, role: 'student', gender: 'Female', programLevel: 'UG', studentId: 'SH2026011', phone: '+91 98765 21011', course: 'B.Arch', year: '4th Year', guardianName: 'Natarajan V.', guardianPhone: '+91 98430 12011', address: 'Vellore, Tamil Nadu', roomId: id('room', 6), active: true, createdAt: iso(now - 90 * day) }
   ];
 
   memory.leaves = [
@@ -250,16 +253,41 @@ async function authenticate(req, res, next) {
 const allow = (...roles) => (req, res, next) => roles.includes(req.user.role) ? next() : res.status(403).json({ message: 'You do not have permission to perform this action.' });
 const required = (body, fields) => fields.filter((field) => body[field] === undefined || body[field] === null || String(body[field]).trim() === '');
 const notFound = (res, label) => res.status(404).json({ message: `${label} not found.` });
+const normalizeGender = (value) => {
+  const normalized = String(value || '').trim().toLowerCase();
+  if (normalized === 'male') return 'Male';
+  if (normalized === 'female') return 'Female';
+  return '';
+};
+const normalizeProgramLevel = (value, course = '') => {
+  const normalized = String(value || '').trim().toUpperCase();
+  if (normalized === 'UG' || normalized === 'PG') return normalized;
+  return /^(M\.|MC|MB|MS|MT|MA|PG)/i.test(String(course || '').trim()) ? 'PG' : 'UG';
+};
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', database: mongoMode ? 'MongoDB Atlas' : 'Demo data store', connected: mongoMode }));
 
+const LEGACY_STUDENT_EMAILS = {
+  'arun@smartstay.edu': 'dhanush@smartstay.edu',
+  'priya@smartstay.edu': 'aarthi@smartstay.edu',
+  'rahul@smartstay.edu': 'deepeesh@smartstay.edu',
+  'nisha@smartstay.edu': 'jeevitha@smartstay.edu',
+  'aisha@smartstay.edu': 'vishnupriya@smartstay.edu',
+  'vikram@smartstay.edu': 'saravanan@smartstay.edu',
+  'divya@smartstay.edu': 'sumitha@smartstay.edu',
+  'karthik@smartstay.edu': 'suganth@smartstay.edu'
+};
+
 app.post('/api/auth/login', async (req, res) => {
   try {
-    const email = String(req.body.email || '').trim().toLowerCase();
+    const rawEmail = String(req.body.email || '').trim().toLowerCase();
     const password = String(req.body.password || '');
     const role = String(req.body.role || '');
-    if (!email || !password || !['warden', 'student'].includes(role)) return res.status(400).json({ message: 'Email, password and portal type are required.' });
-    const user = await findOne('users', { email });
+    if (!rawEmail || !password || !['warden', 'student'].includes(role)) return res.status(400).json({ message: 'Email, password and portal type are required.' });
+    let user = await findOne('users', { email: rawEmail });
+    if (!user && role === 'student' && LEGACY_STUDENT_EMAILS[rawEmail]) {
+      user = await findOne('users', { email: LEGACY_STUDENT_EMAILS[rawEmail] });
+    }
     if (!user || user.role !== role || !user.active || !(await bcrypt.compare(password, user.password))) return res.status(401).json({ message: 'Invalid credentials for the selected portal.' });
     const token = signToken(user);
     res.cookie('hostel_token', token, { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', maxAge: 8 * 60 * 60 * 1000 });
@@ -285,7 +313,9 @@ app.get('/api/auth/me', async (req, res) => {
     const user = await findById('users', decoded.sub);
     if (!user || !user.active) return res.json({ user: null });
     const room = user.roomId ? await findById('rooms', user.roomId) : null;
-    return res.json({ user: { ...publicUser(user), room } });
+    const safeUser = publicUser(user);
+    if (safeUser.role === 'student') safeUser.programLevel = normalizeProgramLevel(safeUser.programLevel, safeUser.course);
+    return res.json({ user: { ...safeUser, room } });
   } catch (_error) {
     res.clearCookie('hostel_token', { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production' });
     return res.json({ user: null });
@@ -298,6 +328,16 @@ app.get('/api/dashboard', authenticate, async (req, res) => {
   ]);
   if (req.user.role === 'warden') {
     const activeStudents = students.filter((s) => s.active);
+    const enrichedStudents = (await enrich(students.map(publicUser))).map((s) => ({
+      ...s,
+      programLevel: normalizeProgramLevel(s.programLevel, s.course)
+    }));
+    const ugStudents = enrichedStudents.filter((s) => s.programLevel === 'UG');
+    const pgStudents = enrichedStudents.filter((s) => s.programLevel === 'PG');
+    const ugMale = ugStudents.filter((s) => normalizeGender(s.gender) === 'Male');
+    const ugFemale = ugStudents.filter((s) => normalizeGender(s.gender) === 'Female');
+    const pgMale = pgStudents.filter((s) => normalizeGender(s.gender) === 'Male');
+    const pgFemale = pgStudents.filter((s) => normalizeGender(s.gender) === 'Female');
     const collected = fees.filter((f) => f.status === 'Paid').reduce((sum, fee) => sum + Number(fee.amount), 0);
     const pendingAmount = fees.filter((f) => f.status !== 'Paid').reduce((sum, fee) => sum + Number(fee.amount), 0);
     const recent = [
@@ -307,7 +347,17 @@ app.get('/api/dashboard', authenticate, async (req, res) => {
     ].sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 6);
     return res.json({
       stats: { students: activeStudents.length, rooms: rooms.length, occupiedBeds: rooms.reduce((s, r) => s + r.occupiedBeds, 0), totalBeds: rooms.reduce((s, r) => s + r.capacity, 0), pendingLeaves: leaves.filter((x) => x.status === 'Pending').length, openComplaints: complaints.filter((x) => x.status !== 'Resolved').length, visitorsToday: visitors.filter((x) => new Date(x.visitDate).toDateString() === now.toDateString()).length, collected, pendingAmount },
-      roomOccupancy: rooms, recent
+      roomOccupancy: rooms,
+      studentBreakdown: {
+        counts: { total: enrichedStudents.length, ugTotal: ugStudents.length, pgTotal: pgStudents.length, ugMale: ugMale.length, ugFemale: ugFemale.length, pgMale: pgMale.length, pgFemale: pgFemale.length },
+        ugTotal: ugStudents,
+        pgTotal: pgStudents,
+        ugMale,
+        ugFemale,
+        pgMale,
+        pgFemale
+      },
+      recent
     });
   }
 
@@ -327,19 +377,34 @@ app.get('/api/dashboard', authenticate, async (req, res) => {
 app.get('/api/rooms', authenticate, async (_req, res) => res.json({ rooms: await roomsWithOccupancy() }));
 app.post('/api/rooms', authenticate, allow('warden'), async (req, res) => {
   try {
-    const missing = required(req.body, ['number', 'block', 'floor', 'type', 'capacity']);
+    const missing = required(req.body, ['number', 'block', 'floor', 'type', 'capacity', 'gender']);
     if (missing.length) return res.status(400).json({ message: `Required: ${missing.join(', ')}` });
-    if (await findOne('rooms', { number: String(req.body.number).trim() })) return res.status(409).json({ message: 'A room with this number already exists.' });
-    const room = await createOne('rooms', { number: String(req.body.number).trim().toUpperCase(), block: String(req.body.block).trim(), floor: Number(req.body.floor), type: req.body.type, capacity: Number(req.body.capacity), amenities: Array.isArray(req.body.amenities) ? req.body.amenities : String(req.body.amenities || '').split(',').map((x) => x.trim()).filter(Boolean), status: req.body.status || 'Available' });
+    const gender = normalizeGender(req.body.gender);
+    if (!gender) return res.status(400).json({ message: 'Room gender must be Male or Female.' });
+    const number = String(req.body.number).trim().toUpperCase();
+    if (await findOne('rooms', { number })) return res.status(409).json({ message: 'A room with this number already exists.' });
+    const room = await createOne('rooms', { number, block: String(req.body.block).trim(), floor: Number(req.body.floor), type: req.body.type, gender, capacity: Number(req.body.capacity), amenities: Array.isArray(req.body.amenities) ? req.body.amenities : String(req.body.amenities || '').split(',').map((x) => x.trim()).filter(Boolean), status: req.body.status || 'Available' });
     res.status(201).json({ message: 'Room created.', room });
   } catch (error) { res.status(400).json({ message: error.message || 'Unable to create room.' }); }
 });
 app.put('/api/rooms/:id', authenticate, allow('warden'), async (req, res) => {
   try {
+    const existing = await findById('rooms', req.params.id);
+    if (!existing) return notFound(res, 'Room');
     const payload = { ...req.body };
     delete payload._id; delete payload.occupants; delete payload.occupiedBeds; delete payload.vacantBeds;
+    if (payload.number !== undefined) payload.number = String(payload.number).trim().toUpperCase();
+    if (payload.gender !== undefined) {
+      const gender = normalizeGender(payload.gender);
+      if (!gender) return res.status(400).json({ message: 'Room gender must be Male or Female.' });
+      if (gender !== normalizeGender(existing.gender)) {
+        const occupants = (await list('users', { role: 'student' })).filter((s) => String(s.roomId || '') === String(existing._id));
+        if (occupants.length) return res.status(409).json({ message: 'Remove or reassign current occupants before changing the room gender.' });
+      }
+      payload.gender = gender;
+    }
     if (payload.capacity) payload.capacity = Number(payload.capacity);
-    if (payload.floor) payload.floor = Number(payload.floor);
+    if (payload.floor !== undefined && payload.floor !== '') payload.floor = Number(payload.floor);
     if (typeof payload.amenities === 'string') payload.amenities = payload.amenities.split(',').map((x) => x.trim()).filter(Boolean);
     const room = await updateOne('rooms', req.params.id, payload);
     room ? res.json({ message: 'Room updated.', room }) : notFound(res, 'Room');
@@ -357,6 +422,11 @@ app.post('/api/rooms/:id/allocate', authenticate, allow('warden'), async (req, r
   if (!room) return notFound(res, 'Room');
   if (!student || student.role !== 'student') return notFound(res, 'Student');
   if (room.status === 'Maintenance') return res.status(409).json({ message: 'A room under maintenance cannot accept occupants.' });
+  const roomGender = normalizeGender(room.gender);
+  const studentGender = normalizeGender(student.gender);
+  if (!studentGender) return res.status(400).json({ message: `Set ${student.name}'s gender before allocating a room.` });
+  if (!roomGender) return res.status(400).json({ message: `Set room ${room.number}'s gender before allocating students.` });
+  if (roomGender !== studentGender) return res.status(409).json({ message: `${student.name} (${studentGender}) cannot be allocated to ${room.number} (${roomGender} room).` });
   const occupants = (await list('users', { role: 'student' })).filter((s) => String(s.roomId || '') === String(room._id));
   if (occupants.length >= room.capacity && String(student.roomId || '') !== String(room._id)) return res.status(409).json({ message: 'This room has no vacant beds.' });
   const oldRoomId = student.roomId;
@@ -379,25 +449,45 @@ app.delete('/api/rooms/:id/allocate/:studentId', authenticate, allow('warden'), 
 
 // Students
 app.get('/api/students', authenticate, allow('warden'), async (_req, res) => {
-  const students = await enrich((await list('users', { role: 'student' })).map(publicUser));
+  const students = (await enrich((await list('users', { role: 'student' })).map(publicUser))).map((s) => ({
+    ...s,
+    programLevel: normalizeProgramLevel(s.programLevel, s.course)
+  }));
   res.json({ students });
 });
 app.post('/api/students', authenticate, allow('warden'), async (req, res) => {
   try {
-    const missing = required(req.body, ['name', 'email', 'studentId', 'phone', 'course', 'year']);
+    const missing = required(req.body, ['name', 'email', 'studentId', 'phone', 'course', 'year', 'gender']);
     if (missing.length) return res.status(400).json({ message: `Required: ${missing.join(', ')}` });
+    const gender = normalizeGender(req.body.gender);
+    if (!gender) return res.status(400).json({ message: 'Student gender must be Male or Female.' });
+    const programLevel = normalizeProgramLevel(req.body.programLevel, req.body.course);
     const email = String(req.body.email).trim().toLowerCase();
     if (await findOne('users', { email })) return res.status(409).json({ message: 'An account with this email already exists.' });
     const password = String(req.body.password || 'Student@123');
     if (password.length < 8) return res.status(400).json({ message: 'Temporary password must contain at least 8 characters.' });
-    const student = await createOne('users', { name: String(req.body.name).trim(), email, password: await bcrypt.hash(password, 12), role: 'student', studentId: String(req.body.studentId).trim().toUpperCase(), phone: req.body.phone, course: req.body.course, year: req.body.year, guardianName: req.body.guardianName || '', guardianPhone: req.body.guardianPhone || '', address: req.body.address || '', roomId: null, active: true });
+    const student = await createOne('users', { name: String(req.body.name).trim(), email, password: await bcrypt.hash(password, 12), role: 'student', gender, programLevel, studentId: String(req.body.studentId).trim().toUpperCase(), phone: req.body.phone, course: req.body.course, year: req.body.year, guardianName: req.body.guardianName || '', guardianPhone: req.body.guardianPhone || '', address: req.body.address || '', roomId: null, active: true });
     res.status(201).json({ message: `Student added. Temporary password: ${password}`, student: publicUser(student) });
   } catch (error) { res.status(400).json({ message: error.message || 'Unable to add student.' }); }
 });
 app.put('/api/students/:id', authenticate, allow('warden'), async (req, res) => {
+  const existing = await findById('users', req.params.id);
+  if (!existing || existing.role !== 'student') return notFound(res, 'Student');
   const payload = { ...req.body };
   delete payload.password; delete payload.role; delete payload._id; delete payload.room; delete payload.createdAt;
   if (payload.email) payload.email = String(payload.email).trim().toLowerCase();
+  if (payload.programLevel !== undefined) payload.programLevel = normalizeProgramLevel(payload.programLevel, payload.course || existing.course);
+  if (payload.gender !== undefined) {
+    const gender = normalizeGender(payload.gender);
+    if (!gender) return res.status(400).json({ message: 'Student gender must be Male or Female.' });
+    if (existing.roomId && gender !== normalizeGender(existing.gender)) {
+      const room = await findById('rooms', existing.roomId);
+      if (room && normalizeGender(room.gender) !== gender) {
+        return res.status(409).json({ message: 'Remove the student from their current room before changing gender.' });
+      }
+    }
+    payload.gender = gender;
+  }
   const student = await updateOne('users', req.params.id, payload);
   student ? res.json({ message: 'Student profile updated.', student: publicUser(student) }) : notFound(res, 'Student');
 });
@@ -519,14 +609,16 @@ app.get('/api/reports/:type', authenticate, allow('warden'), async (req, res) =>
   const valid = ['students', 'rooms', 'fees', 'leaves', 'complaints', 'visitors'];
   if (!valid.includes(req.params.type)) return res.status(400).json({ message: 'Invalid report type.' });
   const type = req.params.type;
-  let rows = type === 'students' ? await enrich((await list('users', { role: 'student' })).map(publicUser)) : type === 'rooms' ? await roomsWithOccupancy() : await enrich(await list(type));
+  let rows = type === 'students'
+    ? (await enrich((await list('users', { role: 'student' })).map(publicUser))).map((s) => ({ ...s, programLevel: normalizeProgramLevel(s.programLevel, s.course) }))
+    : type === 'rooms' ? await roomsWithOccupancy() : await enrich(await list(type));
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'SmartStay Hostel Management';
   workbook.created = new Date();
   const sheet = workbook.addWorksheet(type[0].toUpperCase() + type.slice(1));
   const columns = {
-    students: [['Student ID','studentId'],['Name','name'],['Email','email'],['Phone','phone'],['Course','course'],['Year','year'],['Room','room.number'],['Guardian','guardianName'],['Guardian Phone','guardianPhone'],['Status','active']],
-    rooms: [['Room','number'],['Block','block'],['Floor','floor'],['Type','type'],['Capacity','capacity'],['Occupied','occupiedBeds'],['Vacant','vacantBeds'],['Status','status']],
+    students: [['Student ID','studentId'],['Name','name'],['Gender','gender'],['Program','programLevel'],['Email','email'],['Phone','phone'],['Course','course'],['Year','year'],['Room','room.number'],['Guardian','guardianName'],['Guardian Phone','guardianPhone'],['Status','active']],
+    rooms: [['Room','number'],['Block','block'],['Floor','floor'],['Type','type'],['Gender','gender'],['Capacity','capacity'],['Occupied','occupiedBeds'],['Vacant','vacantBeds'],['Status','status']],
     fees: [['Student ID','student.studentId'],['Student','student.name'],['Fee','title'],['Amount','amount'],['Due Date','dueDate'],['Status','status'],['Transaction ID','transactionId']],
     leaves: [['Student ID','student.studentId'],['Student','student.name'],['From','fromDate'],['To','toDate'],['Reason','reason'],['Destination','destination'],['Status','status'],['Warden Note','wardenNote']],
     complaints: [['Student ID','student.studentId'],['Student','student.name'],['Category','category'],['Subject','subject'],['Priority','priority'],['Status','status'],['Resolution','resolution']],
@@ -557,10 +649,12 @@ app.get('/api/reports/:type', authenticate, allow('warden'), async (req, res) =>
 });
 
 app.use(express.static(path.join(__dirname, 'public'), {
-  maxAge: process.env.NODE_ENV === 'production' ? '1d' : '1h',
+  maxAge: process.env.NODE_ENV === 'production' ? '1d' : 0,
   setHeaders: (res, filePath) => {
-    if (/\.(css|js|svg|png|jpg|ico)$/i.test(filePath)) {
+    if (process.env.NODE_ENV === 'production' && /\.(css|js|svg|png|jpg|ico)$/i.test(filePath)) {
       res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+    } else if (/\.(html|css|js)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'no-cache');
     }
   }
 }));
@@ -644,7 +738,7 @@ async function start() {
   app.listen(PORT, () => {
     console.log(`✓ Smart Campus System is running at http://${HOST}:${PORT}`);
     console.log('  Warden: warden@smartstay.edu / Warden@123');
-    console.log('  Student: arun@smartstay.edu / Student@123');
+    console.log('  Student: dhanush@smartstay.edu / Student@123');
   });
 }
 

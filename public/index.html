@@ -7,11 +7,11 @@
   <meta name="description" content="Smart Campus System — secure, responsive smart hostel administration and student portal.">
   <title>Smart Campus System | Hostel Management</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22><rect width=%2240%22 height=%2240%22 rx=%2210%22 fill=%22%230b7c6c%22/><path d=%22M11 29V14l9-5 9 5v15M15 29v-7h10v7M16 16h2m4 0h2%22 fill=%22none%22 stroke=%22white%22 stroke-width=%222.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/></svg>">
-  <link rel="preload" href="/css/tailwind.css" as="style">
-  <link rel="preload" href="/css/app.css" as="style">
-  <link rel="preload" href="/js/app.js" as="script">
-  <link rel="stylesheet" href="/css/tailwind.css">
-  <link rel="stylesheet" href="/css/app.css">
+  <link rel="preload" href="/css/tailwind.css?v=20261207b" as="style">
+  <link rel="preload" href="/css/app.css?v=20261207b" as="style">
+  <link rel="preload" href="/js/app.js?v=20261207b" as="script">
+  <link rel="stylesheet" href="/css/tailwind.css?v=20261207b">
+  <link rel="stylesheet" href="/css/app.css?v=20261207b">
 </head>
 <body>
   <div id="loadingScreen" class="fixed inset-0 z-[100] flex items-center justify-center bg-navy-950 text-white">
@@ -28,9 +28,9 @@
       <div class="login-form-side">
         <div class="login-brand mb-3">
           <div class="logo-mark" style="width:40px;height:40px;border-radius:12px;background:linear-gradient(145deg,#20c9a7,#0b7c6c);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 25px rgba(20,184,154,0.3);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 21V5l6-3 6 3v16M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4"/></svg></div>
-          <div>
-            <p class="text-lg font-black tracking-tight text-navy-950">Smart Campus System</p>
-            <small class="text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">Secure campus access</small>
+          <div class="min-w-0">
+            <p class="truncate text-base font-black tracking-tight text-navy-950 sm:text-lg">Smart Campus System</p>
+            <small class="block truncate text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">Secure campus access</small>
           </div>
         </div>
 
@@ -86,10 +86,10 @@
 
   <section id="appScreen" class="hidden min-h-screen bg-slate-50">
     <div id="sidebarOverlay" class="fixed inset-0 z-40 lg:hidden cursor-pointer" data-action="close-sidebar" aria-label="Close sidebar"></div>
-    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 flex w-[272px] flex-col bg-navy-950 px-4 py-5 text-white transition-transform duration-300">
-      <div class="flex items-center justify-between px-2 pb-7">
-        <div class="flex items-center gap-3"><div class="logo-mark" style="width:40px;height:40px;border-radius:12px;background:linear-gradient(145deg,#20c9a7,#0b7c6c);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 25px rgba(20,184,154,0.3);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 21V5l6-3 6 3v16M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4"/></svg></div><div><p class="text-lg font-black tracking-tight">Smart Campus System</p><p id="portalLabel" class="text-[10px] font-bold uppercase tracking-[.16em] text-slate-400">Management portal</p></div></div>
-        <button type="button" class="rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white lg:hidden cursor-pointer" data-action="close-sidebar" aria-label="Close sidebar"><span data-icon="x" class="pointer-events-none"></span></button>
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 flex w-[272px] max-w-[85vw] flex-col overflow-y-auto bg-navy-950 px-4 py-5 text-white transition-transform duration-300">
+      <div class="flex items-center justify-between gap-2 px-2 pb-6">
+        <div class="flex min-w-0 items-center gap-3"><div class="logo-mark" style="width:40px;height:40px;border-radius:12px;background:linear-gradient(145deg,#20c9a7,#0b7c6c);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 25px rgba(20,184,154,0.3);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 21V5l6-3 6 3v16M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4"/></svg></div><div class="min-w-0"><p class="truncate text-base font-black tracking-tight sm:text-lg">Smart Campus System</p><p id="portalLabel" class="truncate text-[10px] font-bold uppercase tracking-[.16em] text-slate-400">Management portal</p></div></div>
+        <button type="button" class="flex min-h-10 min-w-10 items-center justify-center rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white lg:hidden cursor-pointer" data-action="close-sidebar" aria-label="Close sidebar"><span data-icon="x" class="pointer-events-none"></span></button>
       </div>
       <p class="px-3 pb-2 text-[10px] font-extrabold uppercase tracking-[.18em] text-slate-500">Workspace</p>
       <nav id="mainNav" class="space-y-1"></nav>
@@ -105,26 +105,26 @@
       </div>
     </aside>
 
-    <main class="min-h-screen lg:ml-[272px]">
-      <header class="sticky top-0 z-30 flex h-[72px] items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
-        <div class="flex min-w-0 items-center gap-3">
-          <button class="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden" data-action="open-sidebar"><span data-icon="menu"></span></button>
-          <div class="min-w-0"><p id="breadcrumb" class="hidden text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:block">Smart Campus System / Portal</p><h1 id="pageTitle" class="truncate text-lg font-black tracking-tight text-navy-950 sm:text-xl">Overview</h1></div>
+    <main class="min-h-screen min-w-0 lg:ml-[272px]">
+      <header class="sticky top-0 z-30 flex h-16 sm:h-[72px] items-center justify-between gap-2 border-b border-slate-200/80 bg-white/90 px-3 backdrop-blur-xl sm:px-6 lg:px-8">
+        <div class="flex min-w-0 items-center gap-2.5 sm:gap-3">
+          <button class="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden" data-action="open-sidebar" aria-label="Open menu"><span data-icon="menu"></span></button>
+          <div class="min-w-0"><p id="breadcrumb" class="hidden text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:block">Smart Campus System / Portal</p><h1 id="pageTitle" class="truncate text-base font-black tracking-tight text-navy-950 sm:text-xl">Overview</h1></div>
         </div>
-        <div class="flex items-center gap-2 sm:gap-3">
+        <div class="flex shrink-0 items-center gap-1.5 sm:gap-3">
           <div id="dbStatus" class="hidden items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-700 md:flex"><span class="h-2 w-2 rounded-full bg-emerald-500"></span><span>System online</span></div>
-          <button class="relative rounded-xl border border-slate-200 p-2.5 text-slate-500 transition hover:bg-slate-50" data-action="notifications"><span data-icon="bell"></span><span id="notificationDot" class="absolute right-2 top-2 h-2 w-2 rounded-full border-2 border-white bg-amber-500"></span></button>
-          <button class="flex items-center gap-2 rounded-xl p-1.5 transition hover:bg-slate-100" data-action="profile"><div id="topAvatar" class="avatar avatar-sm"></div><span class="hidden text-left md:block"><b id="topName" class="block max-w-32 truncate text-xs text-navy-900"></b><small id="topRole" class="block text-[10px] capitalize text-slate-400"></small></span><span class="hidden text-slate-400 md:block" data-icon="chevron-down"></span></button>
+          <button class="relative flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-50" data-action="notifications" aria-label="Notifications"><span data-icon="bell"></span><span id="notificationDot" class="absolute right-2 top-2 h-2 w-2 rounded-full border-2 border-white bg-amber-500"></span></button>
+          <button class="flex min-h-10 items-center gap-2 rounded-xl p-1 transition hover:bg-slate-100" data-action="profile" aria-label="Profile"><div id="topAvatar" class="avatar avatar-sm"></div><span class="hidden text-left md:block"><b id="topName" class="block max-w-32 truncate text-xs text-navy-900"></b><small id="topRole" class="block text-[10px] capitalize text-slate-400"></small></span><span class="hidden text-slate-400 md:block" data-icon="chevron-down"></span></button>
         </div>
       </header>
-      <div id="appContent" class="mx-auto max-w-[1600px] p-4 sm:p-6 lg:p-8"></div>
+      <div id="appContent" class="mx-auto w-full min-w-0 max-w-[1600px] p-4 sm:p-6 lg:p-8"></div>
     </main>
   </section>
 
   <div id="modalRoot"></div>
-  <div id="toastRoot" class="pointer-events-none fixed bottom-5 right-5 z-[200] flex w-[calc(100%-2.5rem)] max-w-sm flex-col gap-3"></div>
+  <div id="toastRoot" class="pointer-events-none fixed bottom-3 left-3 right-3 z-[200] flex flex-col gap-3 sm:bottom-5 sm:left-auto sm:right-5 sm:w-full sm:max-w-sm"></div>
   <div id="confirmRoot"></div>
 
-  <script src="/js/app.js"></script>
+  <script src="/js/app.js?v=20261207b"></script>
 </body>
 </html>

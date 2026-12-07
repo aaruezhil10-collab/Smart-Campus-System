@@ -7,9 +7,9 @@ A professional full-stack mini project with secure, role-based student and warde
 | Portal | Email | Password |
 |---|---|---|
 | **Warden** | `warden@smartstay.edu` | `Warden@123` |
-| **Student** | `arun@smartstay.edu` | `Student@123` |
+| **Student** | `dhanush@smartstay.edu` | `Student@123` |
 
-> Additional seeded students use `Student@123` (for example `priya@smartstay.edu`).
+> Additional seeded students use `Student@123` (for example `aarthi@smartstay.edu`).
 
 ## Features
 

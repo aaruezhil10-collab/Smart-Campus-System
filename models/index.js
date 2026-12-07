@@ -7,6 +7,8 @@ const UserSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   password: { type: String, required: true },
   role: { type: String, enum: ['warden', 'student'], required: true },
+  gender: { type: String, enum: ['Male', 'Female'] },
+  programLevel: { type: String, enum: ['UG', 'PG'], default: 'UG' },
   studentId: { type: String, trim: true },
   phone: String,
   course: String,
@@ -24,6 +26,7 @@ const RoomSchema = new mongoose.Schema({
   block: { type: String, required: true, trim: true },
   floor: { type: Number, required: true },
   type: { type: String, enum: ['Single', 'Double', 'Triple', 'Four Sharing'], default: 'Double' },
+  gender: { type: String, enum: ['Male', 'Female'], required: true, default: 'Male' },
   capacity: { type: Number, min: 1, max: 8, required: true },
   amenities: [String],
   status: { type: String, enum: ['Available', 'Occupied', 'Maintenance'], default: 'Available' }
