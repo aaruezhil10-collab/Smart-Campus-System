@@ -7,11 +7,11 @@
   <meta name="description" content="Smart Campus System — secure, responsive smart hostel administration and student portal.">
   <title>Smart Campus System | Hostel Management</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22><rect width=%2240%22 height=%2240%22 rx=%2210%22 fill=%22%230b7c6c%22/><path d=%22M11 29V14l9-5 9 5v15M15 29v-7h10v7M16 16h2m4 0h2%22 fill=%22none%22 stroke=%22white%22 stroke-width=%222.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/></svg>">
-  <link rel="preload" href="/css/tailwind.css?v=20261208" as="style">
-  <link rel="preload" href="/css/app.css?v=20261208" as="style">
-  <link rel="preload" href="/js/app.js?v=20261208" as="script">
-  <link rel="stylesheet" href="/css/tailwind.css?v=20261208">
-  <link rel="stylesheet" href="/css/app.css?v=20261208">
+  <link rel="preload" href="/css/tailwind.css?v=20261209d" as="style">
+  <link rel="preload" href="/css/app.css?v=20261209d" as="style">
+  <link rel="preload" href="/js/app.js?v=20261209d" as="script">
+  <link rel="stylesheet" href="/css/tailwind.css?v=20261209d">
+  <link rel="stylesheet" href="/css/app.css?v=20261209d">
 </head>
 <body>
   <div id="loadingScreen" class="fixed inset-0 z-[100] flex items-center justify-center bg-navy-950 text-white">
@@ -27,10 +27,10 @@
       <!-- Left side: Login Form Container -->
       <div class="login-form-side">
         <div class="login-brand mb-3">
-          <div class="logo-mark" style="width:40px;height:40px;border-radius:12px;background:linear-gradient(145deg,#20c9a7,#0b7c6c);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 25px rgba(20,184,154,0.3);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 21V5l6-3 6 3v16M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4"/></svg></div>
-          <div class="min-w-0">
-            <p class="truncate text-base font-black tracking-tight text-navy-950 sm:text-lg">Smart Campus System</p>
-            <small class="block truncate text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">Secure campus access</small>
+          <div class="logo-mark shrink-0" style="width:40px;height:40px;border-radius:12px;background:linear-gradient(145deg,#20c9a7,#0b7c6c);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 25px rgba(20,184,154,0.3);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 21V5l6-3 6 3v16M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4"/></svg></div>
+          <div class="min-w-0 flex-1">
+            <p class="text-[15px] font-black leading-tight tracking-tight text-navy-950 sm:text-lg"><span class="whitespace-nowrap">Smart Campus</span> <span class="whitespace-nowrap">System</span></p>
+            <small class="mt-0.5 block text-[10px] font-bold uppercase tracking-[.16em] text-slate-400">Secure campus access</small>
           </div>
         </div>
 
@@ -87,9 +87,9 @@
   <section id="appScreen" class="hidden min-h-screen bg-slate-50">
     <div id="sidebarOverlay" class="fixed inset-0 z-40 lg:hidden cursor-pointer" data-action="close-sidebar" aria-label="Close sidebar"></div>
     <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 flex w-[272px] max-w-[85vw] flex-col overflow-y-auto bg-navy-950 px-4 py-5 text-white transition-transform duration-300">
-      <div class="flex items-center justify-between gap-2 px-2 pb-6">
-        <div class="flex min-w-0 items-center gap-3"><div class="logo-mark" style="width:40px;height:40px;border-radius:12px;background:linear-gradient(145deg,#20c9a7,#0b7c6c);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 25px rgba(20,184,154,0.3);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 21V5l6-3 6 3v16M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4"/></svg></div><div class="min-w-0"><p class="truncate text-base font-black tracking-tight sm:text-lg">Smart Campus System</p><p id="portalLabel" class="truncate text-[10px] font-bold uppercase tracking-[.16em] text-slate-400">Management portal</p></div></div>
-        <button type="button" class="flex min-h-10 min-w-10 items-center justify-center rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white lg:hidden cursor-pointer" data-action="close-sidebar" aria-label="Close sidebar"><span data-icon="x" class="pointer-events-none"></span></button>
+      <div class="flex items-center justify-between gap-2 px-1 pb-6">
+        <div class="flex min-w-0 flex-1 items-center gap-2.5"><div class="logo-mark shrink-0" style="width:40px;height:40px;border-radius:12px;background:linear-gradient(145deg,#20c9a7,#0b7c6c);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 25px rgba(20,184,154,0.3);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 21V5l6-3 6 3v16M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4"/></svg></div><div class="min-w-0 flex-1"><p class="text-[14px] font-black leading-[1.2] tracking-[-0.02em] text-white"><span class="whitespace-nowrap">Smart Campus</span> <span class="whitespace-nowrap">System</span></p><p id="portalLabel" class="mt-0.5 text-[10px] font-bold uppercase tracking-[.14em] text-slate-400">Management portal</p></div></div>
+        <button type="button" class="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white lg:hidden cursor-pointer" data-action="close-sidebar" aria-label="Close sidebar"><span data-icon="x" class="pointer-events-none"></span></button>
       </div>
       <p class="px-3 pb-2 text-[10px] font-extrabold uppercase tracking-[.18em] text-slate-500">Workspace</p>
       <nav id="mainNav" class="space-y-1"></nav>
@@ -125,6 +125,6 @@
   <div id="toastRoot" class="pointer-events-none fixed bottom-3 left-3 right-3 z-[200] flex flex-col gap-3 sm:bottom-5 sm:left-auto sm:right-5 sm:w-full sm:max-w-sm"></div>
   <div id="confirmRoot"></div>
 
-  <script src="/js/app.js?v=20261208"></script>
+  <script src="/js/app.js?v=20261209"></script>
 </body>
 </html>

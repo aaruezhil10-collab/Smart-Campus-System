@@ -111,8 +111,29 @@ const TITLES = {
   fees: 'Fees & payments', complaints: 'Complaints', visitors: 'Visitor records', reports: 'Reports & exports', profile: 'Profile & security'
 };
 
+const TAB_TOKEN_KEY = 'smartstay_tab_token';
+const getTabToken = () => { try { return sessionStorage.getItem(TAB_TOKEN_KEY) || ''; } catch (_) { return ''; } };
+const setTabToken = (token) => { try { if (token) sessionStorage.setItem(TAB_TOKEN_KEY, token); else sessionStorage.removeItem(TAB_TOKEN_KEY); } catch (_) {} };
+const SYNC_CHANNEL = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('smartstay-sync') : null;
+const SYNC_STORAGE_KEY = 'smartstay_sync_event';
+
+function notifyPortalSync(moduleName = 'all') {
+  const payload = { module: moduleName, byRole: state.user?.role || '', at: Date.now(), nonce: Math.random().toString(36).slice(2, 7) };
+  try { SYNC_CHANNEL?.postMessage(payload); } catch (_) {}
+  try { localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
+}
+
 async function api(url, options = {}) {
-  const config = { credentials: 'same-origin', ...options, headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) } };
+  const token = getTabToken();
+  const config = {
+    credentials: 'same-origin',
+    ...options,
+    headers: {
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers || {})
+    }
+  };
   const response = await fetch(url, config);
   const contentType = response.headers.get('content-type') || '';
   const payload = contentType.includes('application/json') ? await response.json() : null;
@@ -226,7 +247,26 @@ function metric(iconName, value, label, trend, colors = ['#0b7c6c', '#ecfdf9']) 
 
 function renderNav() {
   const nav = NAV[state.user.role];
-  $('#mainNav').innerHTML = nav.map(([view, iconName, label]) => `<button class="nav-link ${state.view === view ? 'active' : ''}" data-view="${view}">${icon(iconName, 18)}<span>${esc(label)}</span>${['leaves', 'complaints'].includes(view) && state.data.badges?.[view] ? `<span class="ml-auto rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black text-navy-950">${state.data.badges[view]}</span>` : ''}</button>`).join('');
+  $('#mainNav').innerHTML = nav.map(([view, iconName, label]) => `<button class="nav-link ${state.view === view ? 'active' : ''}" data-view="${view}">${icon(iconName, 18)}<span>${esc(label)}</span>${['leaves', 'complaints', 'visitors'].includes(view) && state.data.badges?.[view] ? `<span class="ml-auto rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black text-navy-950">${state.data.badges[view]}</span>` : ''}</button>`).join('');
+}
+
+function updateBadgesFromDashboard(data) {
+  const s = data?.stats;
+  if (!s || !state.user) return;
+  if (state.user.role === 'warden') {
+    state.data.badges = {
+      leaves: s.pendingLeaves || 0,
+      complaints: s.openComplaints || 0,
+      visitors: s.pendingVisitors || 0
+    };
+  } else {
+    state.data.badges = {
+      leaves: s.pendingLeaves || 0,
+      complaints: s.openComplaints || 0,
+      visitors: (s.pendingVisitors || 0) + (s.approvedVisitors || 0)
+    };
+  }
+  renderNav();
 }
 
 function renderDbStatus(connected) {
@@ -309,6 +349,9 @@ async function navigate(view) {
     else if (view === 'visitors') await renderVisitors();
     else if (view === 'reports') renderReports();
     else if (view === 'profile') renderProfile();
+    if (view !== 'overview') {
+      api('/api/dashboard').then((d) => { state.data.dashboard = d; updateBadgesFromDashboard(d); }).catch(() => {});
+    }
     initLazyLoaders($('#appContent'));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   } catch (error) {
@@ -317,9 +360,10 @@ async function navigate(view) {
   }
 }
 
-async function renderOverview() {
-  const data = await api('/api/dashboard');
+async function renderOverview(skipFetch = false) {
+  const data = skipFetch && state.data.dashboard ? state.data.dashboard : await api('/api/dashboard');
   state.data.dashboard = data;
+  updateBadgesFromDashboard(data);
   if (state.user.role === 'warden') renderWardenOverview(data); else renderStudentOverview(data);
 }
 
@@ -328,9 +372,7 @@ function renderWardenOverview(data) {
   const occupancy = s.totalBeds ? Math.round((s.occupiedBeds / s.totalBeds) * 100) : 0;
   const breakdown = data.studentBreakdown || { counts: { total: 0, ugTotal: 0, pgTotal: 0, ugMale: 0, ugFemale: 0, pgMale: 0, pgFemale: 0 }, ugTotal: [], pgTotal: [], ugMale: [], ugFemale: [], pgMale: [], pgFemale: [] };
   state.data.overviewStudents = [...breakdown.ugTotal, ...breakdown.pgTotal];
-  state.data.badges = { leaves: s.pendingLeaves, complaints: s.openComplaints };
   state.filters.overviewList ||= 'all';
-  renderNav();
   const c = breakdown.counts;
   const listTabs = [
     ['all', `All lists (${c.total})`],
@@ -361,7 +403,7 @@ function renderWardenOverview(data) {
       <div class="mt-5 grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
         <button class="rounded-2xl bg-amber-50 p-4 text-left transition hover:bg-amber-100" data-view="leaves"><span class="text-2xl font-black text-amber-700">${s.pendingLeaves}</span><span class="mt-1 block text-[11px] font-bold text-amber-800">Leave requests</span></button>
         <button class="rounded-2xl bg-red-50 p-4 text-left transition hover:bg-red-100" data-view="complaints"><span class="text-2xl font-black text-red-700">${s.openComplaints}</span><span class="mt-1 block text-[11px] font-bold text-red-800">Open complaints</span></button>
-        <button class="rounded-2xl bg-sky-50 p-4 text-left transition hover:bg-sky-100" data-view="visitors"><span class="text-2xl font-black text-sky-700">${s.visitorsToday}</span><span class="mt-1 block text-[11px] font-bold text-sky-800">Visitors today</span></button>
+        <button class="rounded-2xl bg-sky-50 p-4 text-left transition hover:bg-sky-100" data-view="visitors"><span class="text-2xl font-black text-sky-700">${s.pendingVisitors || 0}</span><span class="mt-1 block text-[11px] font-bold text-sky-800">Pending visitors (${s.visitorsToday || 0} today)</span></button>
         <button class="rounded-2xl bg-violet-50 p-4 text-left transition hover:bg-violet-100" data-view="fees"><span class="break-words text-lg font-black text-violet-700">${money(s.pendingAmount)}</span><span class="mt-1 block text-[11px] font-bold text-violet-800">Pending fees</span></button>
       </div>
     </div>
@@ -461,22 +503,34 @@ function blockRows(rooms) {
 }
 
 function activityRow(item) {
-  const info = item.type === 'leave' ? ['calendar','bg-amber-50 text-amber-700'] : item.type === 'complaint' ? ['wrench','bg-red-50 text-red-600'] : ['visitor','bg-sky-50 text-sky-600'];
-  return `<div class="activity-row relative flex gap-3 py-3"><div class="relative z-10 flex h-9 w-9 flex-none items-center justify-center rounded-xl ${info[1]}">${icon(info[0], 16)}</div><span class="timeline-line"></span><div class="min-w-0 flex-1"><p class="truncate text-xs font-bold text-navy-900">${esc(item.title)}</p><div class="mt-1 flex items-center gap-2"><span class="text-[10px] text-slate-400">${relative(item.at)}</span>${statusBadge(item.status)}</div></div></div>`;
+  const info = item.type === 'leave'
+    ? ['calendar', 'bg-amber-50 text-amber-700']
+    : item.type === 'complaint'
+      ? ['wrench', 'bg-red-50 text-red-600']
+      : item.type === 'fee'
+        ? ['wallet', 'bg-violet-50 text-violet-700']
+        : ['visitor', 'bg-sky-50 text-sky-600'];
+  const view = item.view || (item.type === 'leave' ? 'leaves' : item.type === 'complaint' ? 'complaints' : item.type === 'fee' ? 'fees' : 'visitors');
+  return `<button type="button" data-view="${esc(view)}" class="activity-row relative flex w-full gap-3 rounded-xl px-2 py-3 text-left transition hover:bg-slate-50"><div class="relative z-10 flex h-9 w-9 flex-none items-center justify-center rounded-xl ${info[1]}">${icon(info[0], 16)}</div><span class="timeline-line"></span><div class="min-w-0 flex-1"><p class="truncate text-xs font-bold text-navy-900">${esc(item.title)}</p><div class="mt-1 flex items-center gap-2"><span class="text-[10px] text-slate-400">${relative(item.at)}</span>${statusBadge(item.status)}</div></div></button>`;
 }
 
 function renderStudentOverview(data) {
   const s = data.stats;
+  const recentRequests = data.recent || [];
   $('#appContent').innerHTML = `${pageHeader('My hostel', `Welcome back, ${state.user.name.split(' ')[0]}`, 'Your room, requests and payments — all in one place.', `<button class="btn-secondary" data-action="request-visitor">${icon('visitor',17)} Visitor pass</button><button class="btn-brand" data-action="request-leave">${icon('plus',17)} Request leave</button>`)}
   <div class="grid gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4">
     ${metric('rupee', money(s.pendingFees), 'Fees due', s.pendingFees ? 'Review payment details' : 'You are all caught up', ['#7c3aed','#f5f3ff'])}
     ${metric('calendar', s.pendingLeaves, 'Leave awaiting approval', 'Track warden decisions', ['#d97706','#fffbeb'])}
     ${metric('wrench', s.openComplaints, 'Open complaints', 'Maintenance requests', ['#dc2626','#fef2f2'])}
-    ${metric('visitor', s.approvedVisitors, 'Active visitor passes', 'Approved or checked in', ['#0284c7','#f0f9ff'])}
+    ${metric('visitor', s.approvedVisitors, 'Active visitor passes', `${s.pendingVisitors || 0} pending · Approved / checked in`, ['#0284c7','#f0f9ff'])}
   </div>
   <div class="mt-5 grid gap-5 xl:grid-cols-[1.4fr_1fr]">
     ${studentRoomCard(data.room)}
     <div class="card overflow-hidden"><div class="bg-navy-950 p-5 text-white"><div class="flex items-start justify-between gap-3"><div class="min-w-0"><p class="text-[10px] font-extrabold uppercase tracking-[.16em] text-brand-500">Digital hostel ID</p><h3 class="mt-2 truncate text-lg font-black">${esc(state.user.name)}</h3><p class="mt-1 text-xs text-slate-400">${esc(state.user.studentId)}</p></div><div class="logo-mark"><span class="logo-building"></span></div></div></div><div class="grid grid-cols-2 gap-4 p-5 text-xs"><div class="min-w-0"><span class="text-slate-400">Course</span><b class="mt-1 block break-words text-navy-900">${esc(state.user.course || '—')}</b></div><div class="min-w-0"><span class="text-slate-400">Year</span><b class="mt-1 block text-navy-900">${esc(state.user.year || '—')}</b></div><div class="min-w-0"><span class="text-slate-400">Room</span><b class="mt-1 block text-navy-900">${esc(data.room?.number || 'Not allocated')}</b></div><div class="min-w-0"><span class="text-slate-400">Status</span><div class="mt-1">${statusBadge('Active')}</div></div></div></div>
+  </div>
+  <div class="card mt-5 p-4 sm:p-6">
+    <div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="section-title">Recent requests &amp; warden updates</h3><p class="mt-1 text-xs text-slate-500">Live updates on your visitor passes, leave approvals, fees and complaints</p></div><button class="filter-pill" data-view="visitors">Visitor passes ${icon('chevron-right',14)}</button></div>
+    <div class="mt-4 grid gap-x-8 md:grid-cols-2">${recentRequests.length ? recentRequests.map(activityRow).join('') : emptyState('activity','No activity yet','Requests and approvals will appear here.')}</div>
   </div>
   <div class="mt-5 grid gap-5 xl:grid-cols-2">
     <div class="card p-4 sm:p-6"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="section-title">Recent fees</h3><p class="mt-1 text-xs text-slate-500">Your latest charges and payments</p></div><button class="filter-pill" data-view="fees">View all ${icon('chevron-right',14)}</button></div><div class="mt-4">${data.recentFees.length ? data.recentFees.map((f) => `<div class="flex items-center gap-3 border-b border-slate-100 py-3 last:border-0"><div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600">${icon('receipt',18)}</div><div class="min-w-0 flex-1"><p class="truncate text-xs font-bold text-navy-900">${esc(f.title)}</p><p class="mt-1 text-[10px] text-slate-400">Due ${formatDate(f.dueDate)}</p></div><div class="shrink-0 text-right"><b class="text-xs text-navy-900">${money(f.amount)}</b><div class="mt-1">${statusBadge(f.status)}</div></div></div>`).join('') : emptyState('wallet','No fees yet','Your charges will appear here.')}</div></div>
@@ -494,11 +548,15 @@ async function renderRooms(skipFetch = false) {
     const [roomData, studentData] = await Promise.all([api('/api/rooms'), api('/api/students')]);
     state.data.rooms = roomData.rooms; state.data.students = studentData.students;
   }
-  const search = (state.filters.search || '').trim().toLowerCase();
+  const search = normalizeQuery(state.filters.search || '');
   const status = state.filters.status || 'All';
   const gender = state.filters.gender || 'All';
   const rooms = state.data.rooms.filter((r) => {
-    const matchesSearch = !search || (search === 'male' || search === 'female' ? (r.gender || '').toLowerCase() === search : `${r.number} ${r.block} ${r.type} ${r.gender || ''}`.toLowerCase().includes(search));
+    let matchesSearch = !search;
+    if (search === 'male' || search === 'female') matchesSearch = (r.gender || '').toLowerCase() === search;
+    else if (['available', 'occupied', 'maintenance'].includes(search)) matchesSearch = (r.status || '').toLowerCase() === search;
+    else if (['single', 'double', 'triple', 'four sharing'].includes(search)) matchesSearch = (r.type || '').toLowerCase() === search;
+    else if (search) matchesSearch = matchesText(`${r.number} ${r.block} ${r.type} ${r.gender || ''} ${r.status || ''} ${(r.amenities || []).join(' ')} ${(r.occupants || []).map((o) => o.name).join(' ')}`, search);
     return matchesSearch && (status === 'All' || r.status === status) && (gender === 'All' || r.gender === gender);
   });
   const all = state.data.rooms;
@@ -526,24 +584,43 @@ async function renderMyRoom() {
   <div class="min-w-0 space-y-5"><div class="card p-5"><h3 class="section-title">Roommates</h3><p class="mt-1 text-xs text-slate-500">${room.occupiedBeds} resident${room.occupiedBeds===1?'':'s'} in this room</p><div class="mt-4 space-y-3">${room.occupants.map((o)=>`<div class="flex items-center gap-3 rounded-xl border border-slate-100 p-3"><div class="avatar avatar-sm">${initials(o.name)}</div><div class="min-w-0"><p class="truncate text-xs font-bold text-navy-900">${esc(o.name)} ${String(o._id)===String(state.user._id)?'<span class="text-brand-700">(You)</span>':''}</p><p class="mt-0.5 text-[10px] text-slate-400">${esc(o.course||'Student')} · ${esc(o.studentId||'')}</p></div></div>`).join('')}</div></div><div class="card p-5"><h3 class="section-title">Need help?</h3><p class="mt-2 text-xs leading-5 text-slate-500">Raise a complaint for electrical, plumbing, internet, furniture or housekeeping issues.</p><button class="btn-secondary mt-4 w-full" data-action="raise-complaint">${icon('wrench',16)} Raise complaint</button></div></div></div>`;
 }
 
-async function renderStudents(skipFetch = false) {
-  if (!skipFetch) state.data.students = (await api('/api/students')).students;
-  const search = (state.filters.search || '').trim().toLowerCase(); const status = state.filters.status || 'All'; const gender = state.filters.gender || 'All'; const program = state.filters.program || 'All';
-  const students = state.data.students.filter((s) => {
-    const matchesSearch = !search || (search === 'ug' || search === 'pg'
-      ? (s.programLevel || '').toLowerCase() === search
-      : (search === 'male' || search === 'female'
-        ? (s.gender || '').toLowerCase() === search
-        : `${s.name} ${s.email} ${s.studentId} ${s.course} ${s.gender || ''} ${s.programLevel || ''}`.toLowerCase().includes(search)));
-    return matchesSearch && (status==='All'||(status==='Active'?s.active:!s.active)) && (gender === 'All' || s.gender === gender) && (program === 'All' || s.programLevel === program);
+function filterStudentsList(allStudents) {
+  const search = normalizeQuery(state.filters.search || '');
+  const status = state.filters.status || 'All';
+  const gender = state.filters.gender || 'All';
+  const program = state.filters.program || 'All';
+  return allStudents.filter((s) => {
+    let matchesSearch = !search;
+    if (search === 'ug' || search === 'pg') matchesSearch = (s.programLevel || '').toLowerCase() === search;
+    else if (search === 'male' || search === 'female') matchesSearch = (s.gender || '').toLowerCase() === search;
+    else if (search === 'active' || search === 'inactive') matchesSearch = (s.active ? 'active' : 'inactive') === search;
+    else if (search) {
+      const roomText = s.room ? `${s.room.number} ${s.room.block}` : 'unallocated not allocated';
+      matchesSearch = matchesText(`${s.name} ${s.email} ${s.studentId} ${s.course || ''} ${s.year || ''} ${s.gender || ''} ${s.programLevel || ''} ${roomText} ${s.phone || ''} ${s.guardianName || ''}`, search);
+    }
+    return matchesSearch && (status === 'All' || (status === 'Active' ? s.active : !s.active)) && (gender === 'All' || s.gender === gender) && (program === 'All' || s.programLevel === program);
   });
-  $('#appContent').innerHTML = `${pageHeader('Residents','Student directory','Manage profiles, guardians, account access and room allocation.', `<button class="btn-secondary" data-action="download-report" data-type="students">${icon('download',17)} Excel</button><button class="btn-brand" data-action="add-student">${icon('plus',17)} Add student</button>`)}
-  <div class="card mb-5 flex flex-col gap-3 p-3 xl:flex-row xl:items-center"><div class="input-wrap flex-1 min-w-0"><span>${icon('search',17)}</span><input id="tableSearch" class="input pl-11" value="${esc(state.filters.search||'')}" placeholder="Search name, ID, email, course, gender or UG/PG…"></div><div class="flex flex-wrap gap-2">${['All','UG','PG'].map(p=>`<button class="filter-pill ${program===p?'active':''}" data-filter-program="${p}">${p}</button>`).join('')}<span class="hidden h-6 w-px self-center bg-slate-200 sm:block"></span>${['All','Male','Female'].map(g=>`<button class="filter-pill ${gender===g?'active':''}" data-filter-gender="${g}">${g}</button>`).join('')}<span class="hidden h-6 w-px self-center bg-slate-200 sm:block"></span>${['All','Active','Inactive'].map(x=>`<button class="filter-pill ${status===x?'active':''}" data-filter-status="${x}">${x}${x==='All'?` (${state.data.students.length})`:''}</button>`).join('')}</div></div>
-  ${students.length ? `
+}
+
+function renderStudentsResultsHtml(students) {
+  return students.length ? `
     <div class="space-y-3 md:hidden">${students.map(studentMobileCard).join('')}</div>
     <div class="card hidden overflow-hidden md:block"><div class="table-wrap"><table class="data-table"><thead><tr><th class="table-cell">Student</th><th class="table-cell">Gender / Program</th><th class="table-cell">Course</th><th class="table-cell">Room</th><th class="table-cell">Contact</th><th class="table-cell">Status</th><th class="table-cell text-right">Actions</th></tr></thead><tbody>${students.map(studentRow).join('')}</tbody></table></div></div>
-  ` : `<div class="card overflow-hidden">${emptyState('users','No students found','Try changing your search or add a new student.')}</div>`}`;
-  $('#tableSearch')?.addEventListener('input',(e)=>{state.filters.search=e.target.value;renderStudents(true);const input=$('#tableSearch');input.focus();input.setSelectionRange(input.value.length,input.value.length);});
+  ` : `<div class="card overflow-hidden">${emptyState('users','No students found','Try changing your search or add a new student.')}</div>`;
+}
+
+async function renderStudents(skipFetch = false) {
+  if (!skipFetch) state.data.students = (await api('/api/students')).students;
+  const status = state.filters.status || 'All'; const gender = state.filters.gender || 'All'; const program = state.filters.program || 'All';
+  const students = filterStudentsList(state.data.students);
+  $('#appContent').innerHTML = `${pageHeader('Residents','Student directory','Manage profiles, guardians, account access and room allocation.', `<button class="btn-secondary" data-action="download-report" data-type="students">${icon('download',17)} Excel</button><button class="btn-brand" data-action="add-student">${icon('plus',17)} Add student</button>`)}
+  <div class="card mb-5 flex flex-col gap-3 p-3.5"><div class="input-wrap w-full min-w-0"><span>${icon('search',17)}</span><input id="tableSearch" class="input pl-11" value="${esc(state.filters.search||'')}" placeholder="Search by name, ID, department/course, room no (e.g. A-101), or UG/PG…"></div><div class="flex flex-wrap items-center gap-2">${['All','UG','PG'].map(p=>`<button class="filter-pill ${program===p?'active':''}" data-filter-program="${p}">${p}</button>`).join('')}<span class="hidden h-6 w-px self-center bg-slate-200 sm:block"></span>${['All','Male','Female'].map(g=>`<button class="filter-pill ${gender===g?'active':''}" data-filter-gender="${g}">${g}</button>`).join('')}<span class="hidden h-6 w-px self-center bg-slate-200 sm:block"></span>${['All','Active','Inactive'].map(x=>`<button class="filter-pill ${status===x?'active':''}" data-filter-status="${x}">${x}${x==='All'?` (${state.data.students.length})`:''}</button>`).join('')}</div></div>
+  <div id="studentsResults">${renderStudentsResultsHtml(students)}</div>`;
+  $('#tableSearch')?.addEventListener('input',(e)=>{
+    state.filters.search = e.target.value;
+    const box = $('#studentsResults');
+    if (box) box.innerHTML = renderStudentsResultsHtml(filterStudentsList(state.data.students || []));
+  });
 }
 
 function studentMobileCard(s) {
@@ -591,21 +668,146 @@ function leaveCard(l) {
   return `<div class="card p-4 sm:p-5"><div class="flex flex-col gap-4 sm:flex-row sm:items-center"><div class="flex items-center gap-3 sm:block"><div class="flex h-14 w-14 sm:h-16 sm:w-16 flex-none flex-col items-center justify-center rounded-2xl bg-slate-100"><span class="text-[9px] font-black uppercase text-slate-400">${new Date(l.fromDate).toLocaleString('en',{month:'short'})}</span><b class="text-lg sm:text-xl font-black text-navy-950">${new Date(l.fromDate).getDate()}</b></div><div class="min-w-0 sm:hidden"><h3 class="truncate text-sm font-extrabold text-navy-900">${state.user.role==='warden'?esc(student.name):esc(l.reason)}</h3><div class="mt-1">${statusBadge(l.status)}</div></div></div><div class="min-w-0 flex-1"><div class="hidden sm:flex flex-wrap items-center gap-2"><h3 class="text-sm font-extrabold text-navy-900">${state.user.role==='warden'?esc(student.name):esc(l.reason)}</h3>${statusBadge(l.status)}</div><p class="mt-1 text-xs text-slate-500">${formatDate(l.fromDate)} → ${formatDate(l.toDate)} · ${days} day${days===1?'':'s'} · ${esc(l.destination)}</p><p class="mt-2 break-words text-xs text-slate-600">${state.user.role==='warden'?esc(l.reason):`Emergency contact: ${esc(l.emergencyContact)}`}</p>${l.wardenNote?`<div class="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500"><b class="text-slate-700">Warden note:</b> ${esc(l.wardenNote)}</div>`:''}</div><div class="flex flex-wrap sm:flex-none gap-2">${state.user.role==='warden'&&l.status==='Pending'?`<button class="btn-secondary flex-1 sm:flex-none" data-action="decide-leave" data-decision="Rejected" data-id="${l._id}">${icon('x',15)} Reject</button><button class="btn-brand flex-1 sm:flex-none" data-action="decide-leave" data-decision="Approved" data-id="${l._id}">${icon('check',15)} Approve</button>`:''}${state.user.role==='student'&&l.status==='Pending'?`<button class="btn-danger w-full sm:w-auto" data-action="cancel-leave" data-id="${l._id}">Cancel</button>`:''}</div></div></div>`;
 }
 
+function feeTotals(list) {
+  let paid = 0, pending = 0, overdue = 0;
+  for (let i = 0; i < list.length; i++) {
+    const f = list[i];
+    const amt = Number(f.amount) || 0;
+    if (f.status === 'Paid') paid += amt;
+    else if (f.status === 'Pending') pending += amt;
+    else if (f.status === 'Overdue') overdue += amt;
+  }
+  return { paid, pending, overdue, total: paid + pending + overdue };
+}
+
+function renderFeesResultsHtml(items, students, allFees, status, search) {
+  const shownTotals = feeTotals(items);
+  const studentSummaryHtml = state.user.role === 'warden' ? renderWardenStudentFeeSummary(students, allFees, status, search) : '';
+  const colSpanBeforeAmount = state.user.role === 'warden' ? 3 : 2;
+  const sectionBar = `<div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-3 text-xs sm:px-5">
+    <span class="font-extrabold text-navy-900">${status === 'All' ? 'All fee records' : `${esc(status)} fee records`} (${items.length})</span>
+    <div class="flex flex-wrap items-center gap-3 font-bold">
+      <span class="text-navy-950">Total: ${money(shownTotals.total)}</span>
+      <span class="text-emerald-700">Paid: ${money(shownTotals.paid)}</span>
+      <span class="text-amber-700">Pending: ${money(shownTotals.pending)}</span>
+      <span class="text-red-700">Overdue: ${money(shownTotals.overdue)}</span>
+    </div>
+  </div>`;
+  return `${items.length ? `
+    <div class="space-y-3 md:hidden">
+      <div class="card overflow-hidden">${sectionBar}</div>
+      ${items.map(feeMobileCard).join('')}
+    </div>
+    <div class="card hidden overflow-hidden md:block">${sectionBar}<div class="table-wrap"><table class="data-table"><thead><tr>${state.user.role==='warden'?'<th class="table-cell">Student</th>':''}<th class="table-cell">Description</th><th class="table-cell">Due date</th><th class="table-cell">Amount</th><th class="table-cell">Status</th><th class="table-cell text-right">Action</th></tr></thead><tbody>${items.map(feeRow).join('')}</tbody><tfoot><tr class="border-t border-slate-200 bg-slate-50 font-extrabold text-navy-950"><td class="table-cell" colspan="${colSpanBeforeAmount}">Section total (${items.length} record${items.length===1?'':'s'})</td><td class="table-cell">${money(shownTotals.total)}</td><td class="table-cell text-xs font-semibold text-slate-600" colspan="2">Paid ${money(shownTotals.paid)} · Pending ${money(shownTotals.pending)} · Overdue ${money(shownTotals.overdue)}</td></tr></tfoot></table></div></div>
+  ` : `<div class="card overflow-hidden">${sectionBar}${emptyState('wallet','No fee records','No transactions match this filter.')}</div>`}
+  ${studentSummaryHtml}`;
+}
+
+function filterFeesList(allFees) {
+  const status=state.filters.status||'All';
+  const search=normalizeQuery(state.filters.search||'');
+  const isStatusQuery = ['pending', 'paid', 'overdue'].includes(search);
+  const statusMatches=allFees.filter((x)=>status==='All'||x.status===status);
+  return statusMatches.filter((x)=>!search||(isStatusQuery
+    ? (x.status||'').toLowerCase() === search
+    : matchesText(`${x.student?.name||''} ${x.student?.studentId||''} ${x.title} ${x.transactionId||''} ${x.status||''}`, search)));
+}
+
 async function renderFees(skipFetch = false) {
   if (!skipFetch) {
     state.data.fees = (await api('/api/fees')).fees;
-    if (state.user.role==='warden'&&!state.data.students) state.data.students=(await api('/api/students')).students;
+    if (state.user.role==='warden') state.data.students=(await api('/api/students')).students;
   }
-  const status=state.filters.status||'All'; const items=state.data.fees.filter((x)=>status==='All'||x.status===status);
-  const paid=state.data.fees.filter(x=>x.status==='Paid').reduce((s,x)=>s+Number(x.amount),0); const pending=state.data.fees.filter(x=>x.status!=='Paid').reduce((s,x)=>s+Number(x.amount),0);
+  const status=state.filters.status||'All';
+  const search=normalizeQuery(state.filters.search||'');
+  const items=filterFeesList(state.data.fees);
+  const totals=feeTotals(state.data.fees);
+  const pct=(part)=>totals.total?Math.round((part/totals.total)*100):0;
+  const paidCount=state.data.fees.filter(x=>x.status==='Paid').length;
+  const pendingCount=state.data.fees.filter(x=>x.status==='Pending').length;
+  const overdueCount=state.data.fees.filter(x=>x.status==='Overdue').length;
   const actions=state.user.role==='warden'?`<button class="btn-secondary" data-action="download-report" data-type="fees">${icon('download',17)} Excel</button><button class="btn-brand" data-action="assign-fee">${icon('plus',17)} Assign fee</button>`:'';
-  $('#appContent').innerHTML=`${pageHeader('Finance','Fees & payments',state.user.role==='warden'?'Track collections and assign hostel charges.':'Review charges, due dates and payment receipts.',actions)}
-  <div class="mb-5 grid gap-3 min-[480px]:grid-cols-3"><div class="card p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${state.user.role==='warden'?'Total collected':'Amount paid'}</p><p class="mt-1 text-2xl font-black text-emerald-700">${money(paid)}</p></div><div class="card p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Outstanding</p><p class="mt-1 text-2xl font-black text-amber-700">${money(pending)}</p></div><div class="card p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Transactions</p><p class="mt-1 text-2xl font-black text-navy-950">${state.data.fees.length}</p></div></div>
-  <div class="mb-5 flex flex-wrap gap-2">${['All','Pending','Paid','Overdue'].map(x=>`<button class="filter-pill ${status===x?'active':''}" data-filter-status="${x}">${x} (${state.data.fees.filter(i=>x==='All'||i.status===x).length})</button>`).join('')}</div>
-  ${items.length ? `
-    <div class="space-y-3 md:hidden">${items.map(feeMobileCard).join('')}</div>
-    <div class="card hidden overflow-hidden md:block"><div class="table-wrap"><table class="data-table"><thead><tr>${state.user.role==='warden'?'<th class="table-cell">Student</th>':''}<th class="table-cell">Description</th><th class="table-cell">Due date</th><th class="table-cell">Amount</th><th class="table-cell">Status</th><th class="table-cell text-right">Action</th></tr></thead><tbody>${items.map(feeRow).join('')}</tbody></table></div></div>
-  ` : `<div class="card overflow-hidden">${emptyState('wallet','No fee records','No transactions match this filter.')}</div>`}`;
+  $('#appContent').innerHTML=`${pageHeader('Finance','Fees & payments',state.user.role==='warden'?'Track total, paid, pending and overdue hostel charges.':'Review total amount split across paid, pending and overdue charges.',actions)}
+  <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <button type="button" class="card p-4 text-left transition hover:border-slate-300 ${status==='All'?'ring-2 ring-brand-500/30':''}" data-filter-status="All"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total amount</p><p class="mt-1 text-xl font-black text-navy-950 sm:text-2xl">${money(totals.total)}</p><p class="mt-0.5 text-[11px] text-slate-500">${state.data.fees.length} records · Paid + Pending + Overdue</p></button>
+    <button type="button" class="card p-4 text-left transition hover:border-emerald-300 ${status==='Paid'?'ring-2 ring-emerald-500/30':''}" data-filter-status="Paid"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Paid amount</p><p class="mt-1 text-xl font-black text-emerald-700 sm:text-2xl">${money(totals.paid)}</p><p class="mt-0.5 text-[11px] text-slate-500">${paidCount} paid · ${pct(totals.paid)}% of total</p></button>
+    <button type="button" class="card p-4 text-left transition hover:border-amber-300 ${status==='Pending'?'ring-2 ring-amber-500/30':''}" data-filter-status="Pending"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pending amount</p><p class="mt-1 text-xl font-black text-amber-700 sm:text-2xl">${money(totals.pending)}</p><p class="mt-0.5 text-[11px] text-slate-500">${pendingCount} pending · ${pct(totals.pending)}% of total</p></button>
+    <button type="button" class="card p-4 text-left transition hover:border-red-300 ${status==='Overdue'?'ring-2 ring-red-500/30':''}" data-filter-status="Overdue"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Overdue amount</p><p class="mt-1 text-xl font-black text-red-700 sm:text-2xl">${money(totals.overdue)}</p><p class="mt-0.5 text-[11px] text-slate-500">${overdueCount} overdue · ${pct(totals.overdue)}% of total</p></button>
+  </div>
+  <div class="card mb-5 flex flex-col gap-3 p-3 xl:flex-row xl:items-center"><div class="input-wrap flex-1 min-w-0"><span>${icon('search',17)}</span><input id="tableSearch" class="input pl-11" value="${esc(state.filters.search||'')}" placeholder="${state.user.role==='warden'?'Search student, fee title, or status (Pending, Paid, Overdue)…':'Search fee title, transaction ID, or status (Pending, Paid, Overdue)…'}"></div><div class="flex flex-wrap gap-2">${['All','Pending','Paid','Overdue'].map(x=>`<button class="filter-pill ${status===x?'active':''}" data-filter-status="${x}">${x} (${state.data.fees.filter(i=>x==='All'||i.status===x).length})</button>`).join('')}</div></div>
+  <div id="feesResults">${renderFeesResultsHtml(items, state.data.students || [], state.data.fees, status, search)}</div>`;
+  $('#tableSearch')?.addEventListener('input',(e)=>{
+    state.filters.search=e.target.value;
+    const box=$('#feesResults');
+    if(box) box.innerHTML=renderFeesResultsHtml(filterFeesList(state.data.fees), state.data.students || [], state.data.fees, state.filters.status||'All', normalizeQuery(state.filters.search||''));
+  });
+}
+
+function renderWardenStudentFeeSummary(students, fees, status, search) {
+  const byStudent = new Map();
+  fees.forEach((f) => {
+    const sid = String(f.studentId || f.student?._id || '');
+    if (!sid) return;
+    if (!byStudent.has(sid)) byStudent.set(sid, []);
+    byStudent.get(sid).push(f);
+  });
+  const rows = students.map((s) => {
+    const list = byStudent.get(String(s._id)) || [];
+    const t = feeTotals(list);
+    const hasOverdue = t.overdue > 0 || list.some((f) => f.status === 'Overdue');
+    const hasPending = t.pending > 0 || list.some((f) => f.status === 'Pending');
+    const standing = !list.length ? 'No Fees' : hasOverdue ? 'Overdue' : hasPending ? 'Pending' : 'Paid';
+    return { student: s, fees: list, totalAmt: t.total, paidAmt: t.paid, pendingAmt: t.pending, overdueAmt: t.overdue, standing };
+  }).filter((row) => {
+    const isStatusQuery = ['pending', 'paid', 'overdue'].includes(search);
+    const matchesSearch = !search || (isStatusQuery
+      ? row.fees.some((f) => (f.status || '').toLowerCase() === search) || row.standing.toLowerCase() === search
+      : matchesText(`${row.student.name} ${row.student.studentId} ${row.student.course || ''} ${row.standing}`, search));
+    const matchesStatus = status === 'All' || row.fees.some((f) => f.status === status);
+    return matchesSearch && matchesStatus;
+  });
+
+  const sumTotal = rows.reduce((sum, r) => sum + r.totalAmt, 0);
+  const sumPaid = rows.reduce((sum, r) => sum + r.paidAmt, 0);
+  const sumPending = rows.reduce((sum, r) => sum + r.pendingAmt, 0);
+  const sumOverdue = rows.reduce((sum, r) => sum + r.overdueAmt, 0);
+
+  return `<div class="card mt-5 overflow-hidden">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 p-4 sm:p-5">
+      <div class="min-w-0"><h3 class="section-title">Students fee directory</h3><p class="mt-0.5 text-xs text-slate-500">Showing ${rows.length} student${rows.length===1?'':'s'}${status==='All'?'':` with ${status.toLowerCase()} fees`} · Total = Paid + Pending + Overdue</p></div>
+      <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+        <span class="badge bg-slate-100 text-navy-950">Total: ${money(sumTotal)}</span>
+        <span class="badge bg-emerald-50 text-emerald-700">Paid: ${money(sumPaid)}</span>
+        <span class="badge bg-amber-50 text-amber-700">Pending: ${money(sumPending)}</span>
+        <span class="badge bg-red-50 text-red-700">Overdue: ${money(sumOverdue)}</span>
+      </div>
+    </div>
+    ${rows.length ? `
+      <div class="divide-y divide-slate-100 md:hidden">${rows.map((r) => `<div class="p-4">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex min-w-0 items-center gap-3"><div class="avatar avatar-sm">${initials(r.student.name)}</div><div class="min-w-0"><p class="truncate font-bold text-navy-900">${esc(r.student.name)}</p><p class="truncate text-[10px] text-slate-400">${esc(r.student.studentId)} · ${esc(r.student.programLevel||'UG')} · ${esc(r.student.gender||'')}</p></div></div>
+          ${statusBadge(r.standing)}
+        </div>
+        <div class="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-2.5 text-xs">
+          <div><span class="text-[10px] text-slate-400">Total</span><b class="block text-navy-950">${money(r.totalAmt)}</b></div>
+          <div><span class="text-[10px] text-slate-400">Paid</span><b class="block text-emerald-700">${money(r.paidAmt)}</b></div>
+          <div><span class="text-[10px] text-slate-400">Pending</span><b class="block text-amber-700">${money(r.pendingAmt)}</b></div>
+          <div><span class="text-[10px] text-slate-400">Overdue</span><b class="block text-red-700">${money(r.overdueAmt)}</b></div>
+        </div>
+        <div class="mt-3"><button class="btn-secondary w-full" data-action="assign-fee" data-student="${r.student._id}">${icon('plus',15)} Assign fee</button></div>
+      </div>`).join('')}</div>
+      <div class="hidden md:block"><div class="table-wrap"><table class="data-table"><thead><tr><th class="table-cell">Student</th><th class="table-cell">Program / Gender</th><th class="table-cell">Total</th><th class="table-cell">Paid</th><th class="table-cell">Pending</th><th class="table-cell">Overdue</th><th class="table-cell">Standing</th><th class="table-cell text-right">Action</th></tr></thead><tbody>${rows.map((r) => `<tr>
+        <td class="table-cell"><div class="flex items-center gap-3"><div class="avatar avatar-sm">${initials(r.student.name)}</div><div><p class="font-bold text-navy-900">${esc(r.student.name)}</p><p class="text-[10px] text-slate-400">${esc(r.student.studentId)} · ${esc(r.student.room?.number||'Unallocated')}</p></div></div></td>
+        <td class="table-cell"><div class="flex flex-wrap gap-1.5">${programBadge(r.student.programLevel)}${genderBadge(r.student.gender)}</div></td>
+        <td class="table-cell"><b class="text-navy-950">${money(r.totalAmt)}</b></td>
+        <td class="table-cell"><b class="text-emerald-700">${money(r.paidAmt)}</b></td>
+        <td class="table-cell"><b class="${r.pendingAmt?'text-amber-700':'text-slate-400'}">${money(r.pendingAmt)}</b></td>
+        <td class="table-cell"><b class="${r.overdueAmt?'text-red-700':'text-slate-400'}">${money(r.overdueAmt)}</b></td>
+        <td class="table-cell">${statusBadge(r.standing)}</td>
+        <td class="table-cell text-right"><button class="btn-secondary py-1.5" data-action="assign-fee" data-student="${r.student._id}">${icon('plus',15)} Assign fee</button></td>
+      </tr>`).join('')}</tbody><tfoot><tr class="border-t border-slate-200 bg-slate-50 font-extrabold text-navy-950"><td class="table-cell" colspan="2">Section total (${rows.length} student${rows.length===1?'':'s'})</td><td class="table-cell">${money(sumTotal)}</td><td class="table-cell text-emerald-700">${money(sumPaid)}</td><td class="table-cell text-amber-700">${money(sumPending)}</td><td class="table-cell text-red-700">${money(sumOverdue)}</td><td class="table-cell" colspan="2"></td></tr></tfoot></table></div></div>
+    ` : emptyState('users','No students match','Try clearing your search or selecting All.')}
+  </div>`;
 }
 
 function feeMobileCard(f) {
@@ -645,14 +847,42 @@ function complaintCard(c) {
   return `<div class="card p-5"><div class="flex items-start gap-4"><div class="flex h-11 w-11 flex-none items-center justify-center rounded-xl ${c.priority==='High'?'bg-red-50 text-red-600':c.priority==='Medium'?'bg-amber-50 text-amber-600':'bg-slate-100 text-slate-500'}">${icon('wrench',19)}</div><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">${esc(c.category)}</span>${priorityBadge(c.priority)}</div><h3 class="mt-1 text-sm font-extrabold text-navy-950">${esc(c.subject)}</h3><p class="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">${esc(c.description)}</p><div class="mt-3 flex flex-wrap items-center gap-2">${statusBadge(c.status)}<span class="text-[10px] text-slate-400">${relative(c.createdAt)}</span>${state.user.role==='warden'?`<span class="text-[10px] text-slate-400">· ${esc(c.student?.name||'Unknown')} ${c.student?.room?`(${esc(c.student.room.number)})`:''}</span>`:''}</div>${c.resolution?`<div class="mt-3 rounded-xl bg-emerald-50 p-3 text-[11px] leading-5 text-emerald-800"><b>Update:</b> ${esc(c.resolution)}</div>`:''}</div>${state.user.role==='warden'?`<button class="action-btn" data-action="update-complaint" data-id="${c._id}">${icon('edit',17)}</button>`:''}</div></div>`;
 }
 
+function filterVisitorsList(all) {
+  const status=state.filters.status||'All';
+  const search=normalizeQuery(state.filters.search||'');
+  return all.filter((x)=>{
+    const matchesStatus = status==='All'||x.status===status;
+    let matchesSearch = !search;
+    if (search === 'check in' || search === 'checked in' || search === 'checkin') matchesSearch = x.status === 'Checked In';
+    else if (search === 'check out' || search === 'checked out' || search === 'checkout') matchesSearch = x.status === 'Checked Out';
+    else if (['pending', 'approved', 'rejected'].includes(search)) matchesSearch = (x.status || '').toLowerCase() === search;
+    else if (search) matchesSearch = matchesText(`${x.visitorName} ${x.relation} ${x.phone||''} ${x.purpose||''} ${x.status} ${x.student?.name||''} ${x.student?.studentId||''}`, search);
+    return matchesStatus && matchesSearch;
+  });
+}
+
+function renderVisitorsResultsHtml(items) {
+  return items.length ? `<div class="space-y-3 md:hidden">${items.map(visitorMobileCard).join('')}</div><div class="card hidden overflow-hidden md:block"><div class="table-wrap"><table class="data-table"><thead><tr><th class="table-cell">Visitor</th>${state.user.role==='warden'?'<th class="table-cell">Visiting</th>':''}<th class="table-cell">Schedule</th><th class="table-cell">Purpose</th><th class="table-cell">Status</th>${state.user.role==='warden'?'<th class="table-cell text-right">Gate action</th>':''}</tr></thead><tbody>${items.map(visitorRow).join('')}</tbody></table></div></div>` : `<div class="card overflow-hidden">${emptyState('visitor','No visitors found','Visitor passes matching this filter will appear here.')}</div>`;
+}
+
 async function renderVisitors(skipFetch = false) {
   if (!skipFetch) {
     state.data.visitors=(await api('/api/visitors')).visitors;
     if(state.user.role==='warden'&&!state.data.students)state.data.students=(await api('/api/students')).students;
   }
-  const status=state.filters.status||'All'; const items=state.data.visitors.filter(x=>status==='All'||x.status===status);
+  const all = state.data.visitors;
+  const status=state.filters.status||'All';
+  const statusCounts = ['All','Pending','Approved','Checked In','Checked Out','Rejected'];
+  const items=filterVisitorsList(all);
   const action=`${state.user.role==='warden'?`<button class="btn-secondary" data-action="download-report" data-type="visitors">${icon('download',17)} Excel</button>`:''}<button class="btn-brand" data-action="request-visitor">${icon('plus',17)} ${state.user.role==='warden'?'Add visitor':'Request pass'}</button>`;
-  $('#appContent').innerHTML=`${pageHeader('Gate register','Visitor records',state.user.role==='warden'?'Approve visits and manage live check-ins.':'Request entry for a guardian, relative or guest.',action)}<div class="mb-5 flex flex-wrap gap-2">${['All','Pending','Approved','Checked In','Checked Out','Rejected'].map(x=>`<button class="filter-pill ${status===x?'active':''}" data-filter-status="${x}">${x}</button>`).join('')}</div>${items.length?`<div class="space-y-3 md:hidden">${items.map(visitorMobileCard).join('')}</div><div class="card hidden overflow-hidden md:block"><div class="table-wrap"><table class="data-table"><thead><tr><th class="table-cell">Visitor</th>${state.user.role==='warden'?'<th class="table-cell">Visiting</th>':''}<th class="table-cell">Schedule</th><th class="table-cell">Purpose</th><th class="table-cell">Status</th>${state.user.role==='warden'?'<th class="table-cell text-right">Gate action</th>':''}</tr></thead><tbody>${items.map(visitorRow).join('')}</tbody></table></div></div>`:`<div class="card overflow-hidden">${emptyState('visitor','No visitors found','Visitor passes will appear here.')}</div>`}`;
+  $('#appContent').innerHTML=`${pageHeader('Gate register','Visitor records',state.user.role==='warden'?'Approve visits and manage live check-ins.':'Request entry for a guardian, relative or guest.',action)}
+  <div class="card mb-5 flex flex-col gap-3 p-3 xl:flex-row xl:items-center"><div class="input-wrap flex-1 min-w-0"><span>${icon('search',17)}</span><input id="tableSearch" class="input pl-11" value="${esc(state.filters.search||'')}" placeholder="${state.user.role==='warden'?'Search visitor, student name, relation or status…':'Search visitor name, relation, purpose or status…'}"></div><div class="flex flex-wrap gap-2">${statusCounts.map(x=>`<button class="filter-pill ${status===x?'active':''}" data-filter-status="${x}">${x} (${all.filter(i=>x==='All'||i.status===x).length})</button>`).join('')}</div></div>
+  <div id="visitorsResults">${renderVisitorsResultsHtml(items)}</div>`;
+  $('#tableSearch')?.addEventListener('input',(e)=>{
+    state.filters.search=e.target.value;
+    const box=$('#visitorsResults');
+    if(box) box.innerHTML=renderVisitorsResultsHtml(filterVisitorsList(state.data.visitors));
+  });
 }
 
 function visitorMobileCard(v) {
@@ -696,6 +926,21 @@ function renderProfile() {
   $('#appContent').innerHTML=`${pageHeader('Account','Profile & security','Keep your contact information and credentials up to date.')}<div class="grid gap-5 xl:grid-cols-[1fr_360px]"><div class="card"><div class="border-b border-slate-100 p-5 sm:p-6"><h3 class="section-title">Personal information</h3><p class="mt-1 text-xs text-slate-500">Fields you can update from this portal.</p></div><form data-form="profile" class="p-5 sm:p-6"><div class="grid gap-4 sm:grid-cols-2">${field('Full name','name',{value:u.name})}${field('Email address','email',{type:'email',value:u.email,readonly:true})}${field('Phone number','phone',{value:u.phone||'',placeholder:'+91 98765 43210'})}${u.role==='student'?`${field('Student ID','studentId',{value:u.studentId||'',readonly:true})}${field('Gender','gender',{value:u.gender||'—',readonly:true})}${field('Program','programLevel',{value:u.programLevel||'UG',readonly:true})}${field('Course','course',{value:u.course||'',readonly:true})}${field('Year','year',{value:u.year||'',readonly:true})}${field('Guardian name','guardianName',{value:u.guardianName||''})}${field('Guardian phone','guardianPhone',{value:u.guardianPhone||''})}<div class="sm:col-span-2">${textArea('Home address','address',u.address||'','Full postal address',false)}</div>`:''}</div><div class="mt-6 flex justify-end"><button class="btn-brand" type="submit" data-submit-button>${icon('check',16)} Save changes</button></div></form></div><div class="space-y-5"><div class="card p-5"><div class="flex items-center gap-4"><div class="avatar h-16 w-16 rounded-2xl text-lg">${initials(u.name)}</div><div><h3 class="text-base font-black text-navy-950">${esc(u.name)}</h3><p class="mt-1 text-xs text-slate-500">${u.role==='warden'?'Chief Warden':esc(u.studentId)}</p><div class="mt-2">${statusBadge('Active')}</div></div></div></div><div class="card p-5"><div class="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600">${icon('lock',19)}</div><h3 class="mt-4 text-sm font-black text-navy-950">Password & security</h3><p class="mt-1 text-xs leading-5 text-slate-500">Use at least 8 characters and never share your password.</p><button class="btn-secondary mt-4 w-full" data-action="change-password">Change password</button></div><div class="card border-emerald-100 bg-emerald-50 p-5"><div class="flex items-center gap-2 text-emerald-700">${icon('shield',18)}<b class="text-xs">Secure session active</b></div><p class="mt-2 text-[11px] leading-5 text-emerald-700/80">Your session is protected with an HttpOnly authentication cookie and automatically expires.</p></div></div></div>`;
 }
 
+const normalizeQuery = (q = '') => String(q || '').toLowerCase().replace(/[-_\s]+/g, ' ').trim();
+const matchesText = (haystack, query) => {
+  if (!query) return true;
+  const normHaystack = normalizeQuery(haystack);
+  const compactHaystack = normHaystack.replace(/[\s.]+/g, '');
+  const compactQuery = query.replace(/[\s.]+/g, '');
+  return normHaystack.includes(query) || (compactQuery.length > 0 && compactHaystack.includes(compactQuery));
+};
+const STATUS_SEARCH_WORDS = new Set([
+  'pending', 'approved', 'rejected', 'paid', 'overdue',
+  'active', 'inactive', 'available', 'occupied', 'maintenance',
+  'check', 'check in', 'checked in', 'checkin', 'check out', 'checked out', 'checkout',
+  'open', 'in progress', 'resolved', 'ug', 'pg', 'male', 'female'
+]);
+
 function renderFilter() {
   if(state.view==='rooms')renderRooms(true); else if(state.view==='students')renderStudents(true); else if(state.view==='leaves')renderLeaves(true); else if(state.view==='fees')renderFees(true); else if(state.view==='complaints')renderComplaints(true); else if(state.view==='visitors')renderVisitors(true);
 }
@@ -731,9 +976,9 @@ function openLeaveDecision(leave, decision) {
   modal({title:`${decision} leave request`,subtitle:`${leave.student?.name} · ${formatDate(leave.fromDate)} to ${formatDate(leave.toDate)}`,body:`<form data-form="leave-decision" data-id="${leave._id}" data-decision="${decision}">${textArea('Warden note','wardenNote','',decision==='Approved'?'Optional travel instructions':'Reason for rejection',decision==='Rejected')}<div class="modal-footer modal-form-footer">${modalButtons(decision,decision==='Rejected')}</div></form>`,size:'modal-sm'});
 }
 
-function openFeeForm() {
+function openFeeForm(studentId = '') {
   const students=(state.data.students||[]).filter(s=>s.active).map(s=>[s._id,`${s.name} · ${s.studentId}`]);
-  modal({title:'Assign a new fee',subtitle:'Create a charge for a student account.',body:`<form data-form="fee">${selectField('Student','studentId',students)}<div class="mt-4">${field('Fee description','title',{placeholder:'Hostel Fee — Semester 1'})}</div><div class="mt-4 grid gap-4 sm:grid-cols-2">${field('Amount (₹)','amount',{type:'number',min:1,placeholder:'40000'})}${field('Due date','dueDate',{type:'date',value:todayInput(14),min:todayInput(0)})}</div><div class="modal-footer modal-form-footer">${modalButtons('Assign fee')}</div></form>`});
+  modal({title:'Assign a new fee',subtitle:'Create a charge for a student account.',body:`<form data-form="fee">${selectField('Student','studentId',students,studentId)}<div class="mt-4">${field('Fee description','title',{placeholder:'Hostel Fee — Semester 1'})}</div><div class="mt-4 grid gap-4 sm:grid-cols-2">${field('Amount (₹)','amount',{type:'number',min:1,placeholder:'40000'})}${field('Due date','dueDate',{type:'date',value:todayInput(14),min:todayInput(0)})}</div><div class="modal-footer modal-form-footer">${modalButtons('Assign fee')}</div></form>`});
 }
 
 function openFeeStatus(fee) {
@@ -779,7 +1024,7 @@ async function submitForm(form) {
     else if(type==='profile'){result=await api('/api/profile',{method:'PUT',body:JSON.stringify(data)});state.user={...state.user,...result.user};setupApp();}
     else if(type==='password'){if(data.newPassword!==data.confirmPassword)throw new Error('New passwords do not match.');result=await api('/api/profile/password',{method:'PUT',body:JSON.stringify(data)});}
     toast(result.message); closeModal();
-    if(type==='profile')renderProfile(); else if(type==='password'){} else await navigate(state.view);
+    if(type==='profile')renderProfile(); else if(type==='password'){} else { notifyPortalSync(type); await navigate(state.view); }
   } catch(error){toast(error.message,'error');if(button){button.disabled=false;button.innerHTML=original;}}
 }
 
@@ -797,25 +1042,40 @@ async function handleAction(action, element, clickTarget) {
     else if(action==='edit-room')openRoomForm(state.data.rooms.find(x=>String(x._id)===idValue));
     else if(action==='room-details')openRoomDetails(state.data.rooms.find(x=>String(x._id)===idValue));
     else if(action==='allocate-room'){const room=state.data.rooms.find(x=>String(x._id)===idValue);if(room.status==='Maintenance')return toast('Finish maintenance before allocating this room.','error');if(room.vacantBeds<1)return toast('This room has no vacant beds.','error');openAllocation(room);}
-    else if(action==='delete-room'){const room=state.data.rooms.find(x=>String(x._id)===idValue);if(await confirmAction({title:'Delete this room?',message:`Room ${room.number} will be permanently removed from inventory.`,confirmText:'Delete room',danger:true})){const r=await api(`/api/rooms/${idValue}`,{method:'DELETE'});toast(r.message);navigate('rooms');}}
-    else if(action==='remove-allocation'){if(await confirmAction({title:'Remove room allocation?',message:'The student will become unallocated until a new room is assigned.',confirmText:'Remove',danger:true})){const r=await api(`/api/rooms/${element.dataset.room}/allocate/${idValue}`,{method:'DELETE'});toast(r.message);closeModal();navigate('rooms');}}
+    else if(action==='delete-room'){const room=state.data.rooms.find(x=>String(x._id)===idValue);if(await confirmAction({title:'Delete this room?',message:`Room ${room.number} will be permanently removed from inventory.`,confirmText:'Delete room',danger:true})){const r=await api(`/api/rooms/${idValue}`,{method:'DELETE'});toast(r.message);notifyPortalSync('rooms');navigate('rooms');}}
+    else if(action==='remove-allocation'){if(await confirmAction({title:'Remove room allocation?',message:'The student will become unallocated until a new room is assigned.',confirmText:'Remove',danger:true})){const r=await api(`/api/rooms/${element.dataset.room}/allocate/${idValue}`,{method:'DELETE'});toast(r.message);closeModal();notifyPortalSync('rooms');navigate('rooms');}}
     else if(action==='add-student')openStudentForm();
     else if(action==='edit-student')openStudentForm(state.data.students.find(x=>String(x._id)===idValue));
     else if(action==='view-student')openStudentDetails(state.data.students.find(x=>String(x._id)===idValue));
     else if(action==='view-overview-student'){const s=(state.data.overviewStudents||[]).find(x=>String(x._id)===idValue);if(s)openStudentDetails(s);}
-    else if(action==='toggle-student'){const s=state.data.students.find(x=>String(x._id)===idValue);if(await confirmAction({title:`${s.active?'Deactivate':'Activate'} account?`,message:`${s.name} will ${s.active?'lose access to the student portal':'regain portal access'}.`,confirmText:s.active?'Deactivate':'Activate',danger:s.active})){const r=await api(`/api/students/${idValue}/status`,{method:'PATCH',body:JSON.stringify({active:!s.active})});toast(r.message);navigate('students');}}
+    else if(action==='toggle-student'){const s=state.data.students.find(x=>String(x._id)===idValue);if(await confirmAction({title:`${s.active?'Deactivate':'Activate'} account?`,message:`${s.name} will ${s.active?'lose access to the student portal':'regain portal access'}.`,confirmText:s.active?'Deactivate':'Activate',danger:s.active})){const r=await api(`/api/students/${idValue}/status`,{method:'PATCH',body:JSON.stringify({active:!s.active})});toast(r.message);notifyPortalSync('students');navigate('students');}}
     else if(action==='request-leave')openLeaveRequest();
     else if(action==='decide-leave')openLeaveDecision(state.data.leaves.find(x=>String(x._id)===idValue),element.dataset.decision);
-    else if(action==='cancel-leave'){if(await confirmAction({title:'Cancel leave request?',message:'This pending application will be removed.',confirmText:'Cancel request',danger:true})){const r=await api(`/api/leaves/${idValue}`,{method:'DELETE'});toast(r.message);navigate('leaves');}}
-    else if(action==='assign-fee')openFeeForm();
+    else if(action==='cancel-leave'){if(await confirmAction({title:'Cancel leave request?',message:'This pending application will be removed.',confirmText:'Cancel request',danger:true})){const r=await api(`/api/leaves/${idValue}`,{method:'DELETE'});toast(r.message);notifyPortalSync('leaves');navigate('leaves');}}
+    else if(action==='assign-fee')openFeeForm(element.dataset.student||'');
     else if(action==='update-fee')openFeeStatus(state.data.fees.find(x=>String(x._id)===idValue));
-    else if(action==='pay-fee'){const f=state.data.fees.find(x=>String(x._id)===idValue);if(await confirmAction({title:`Pay ${money(f.amount)}?`,message:`This demo records payment for “${f.title}” and generates a transaction ID. No real money is charged.`,confirmText:'Confirm payment'})){const r=await api(`/api/fees/${idValue}/pay`,{method:'PATCH',body:'{}'});toast(r.message);navigate('fees');}}
+    else if(action==='pay-fee'){const f=state.data.fees.find(x=>String(x._id)===idValue);if(await confirmAction({title:`Pay ${money(f.amount)}?`,message:`This demo records payment for “${f.title}” and generates a transaction ID. No real money is charged.`,confirmText:'Confirm payment'})){const r=await api(`/api/fees/${idValue}/pay`,{method:'PATCH',body:'{}'});toast(r.message);notifyPortalSync('fees');navigate('fees');}}
     else if(action==='view-receipt')showReceipt(state.data.fees.find(x=>String(x._id)===idValue));
     else if(action==='raise-complaint')openComplaintForm();
     else if(action==='update-complaint')openComplaintUpdate(state.data.complaints.find(x=>String(x._id)===idValue));
     else if(action==='request-visitor')openVisitorForm();
-    else if(action==='visitor-status'){const r=await api(`/api/visitors/${idValue}/status`,{method:'PATCH',body:JSON.stringify({status:element.dataset.status})});toast(r.message);navigate('visitors');}
-    else if(action==='download-report'){toast(`Preparing ${element.dataset.type} workbook…`,'info');window.location.href=`/api/reports/${element.dataset.type}`;}
+    else if(action==='visitor-status'){const r=await api(`/api/visitors/${idValue}/status`,{method:'PATCH',body:JSON.stringify({status:element.dataset.status})});toast(r.message);notifyPortalSync('visitors');navigate('visitors');}
+    else if(action==='download-report'){
+      const type=element.dataset.type;
+      toast(`Preparing ${type} workbook…`,'info');
+      const token=getTabToken();
+      const res=await fetch(`/api/reports/${type}`,{credentials:'same-origin',headers:token?{Authorization:`Bearer ${token}`}:{}});
+      if(!res.ok){let msg='Unable to download report.';try{msg=(await res.json()).message||msg;}catch(_){}throw new Error(msg);}
+      const blob=await res.blob();
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');
+      a.href=url;
+      a.download=`smartstay-${type}-${new Date().toISOString().slice(0,10)}.xlsx`;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }
     else if(action==='change-password')openPasswordForm();
     else if(action==='copy-transaction'){await navigator.clipboard.writeText(element.dataset.value);toast('Transaction ID copied.');}
     else if(action==='toggle-password'){const input=$('#loginPassword');input.type=input.type==='password'?'text':'password';element.innerHTML=icon(input.type==='password'?'eye':'eye-off');}
@@ -855,6 +1115,7 @@ async function login(event) {
   try{
     const email=$('#loginEmail').value.trim(); const result=await api('/api/auth/login',{method:'POST',body:JSON.stringify({email,password:$('#loginPassword').value,role:state.loginRole})});
     if($('#rememberEmail').checked)localStorage.setItem('smartstay_email',email);else localStorage.removeItem('smartstay_email');
+    if(result.token) setTabToken(result.token);
     state.user=result.user;state.view='overview';showApp();toast(`Welcome back, ${state.user.name.split(' ')[0]}.`);await navigate('overview');
   }catch(error){toast(error.message,'error');}finally{button.disabled=false;button.innerHTML=original;hydrateIcons(button);}
 }
@@ -862,10 +1123,12 @@ async function login(event) {
 async function logout() {
   const okay=await confirmAction({title:'Sign out of Smart Campus System?',message:'Your secure session will end on this device.',confirmText:'Sign out'}); if(!okay)return;
   try{await api('/api/auth/logout',{method:'POST',body:'{}'});}catch(_){}
+  setTabToken('');
   state.user=null;state.data={};showLogin();toast('You have been signed out.');
 }
 
 function showLogin(){
+  setTabToken('');
   state.user=null;$('#appScreen').classList.add('hidden');$('#loginScreen').classList.remove('hidden');closeModal();
   const node = $('#loginDbStatus');
   if (node) {
@@ -944,13 +1207,132 @@ async function initialize() {
   try{
     setLoadingProgress(85, 'LOADING PORTAL DATA…');
     const result=await api('/api/auth/me');
-    if(result.user){state.user=result.user;state.view='overview';showApp();await navigate('overview');}
+    if(result.user){if(result.token && !getTabToken()) setTabToken(result.token); state.user=result.user;state.view='overview';showApp();await navigate('overview');}
     else showLogin();
   }catch(_){showLogin();}
   finally {
     hideLoadingScreen();
   }
 }
+
+let liveSyncRunning = false;
+async function silentSync(source = 'poll', eventInfo = null) {
+  if (!state.user || liveSyncRunning) return;
+  if (source === 'poll' && document.hidden) return;
+  liveSyncRunning = true;
+  try {
+    const view = state.view;
+    const prevRecentKey = JSON.stringify(state.data.dashboard?.recent?.[0] || null);
+    const prevStatsKey = JSON.stringify(state.data.dashboard?.stats || null);
+    const dashboard = await api('/api/dashboard');
+    const nextRecentKey = JSON.stringify(dashboard.recent?.[0] || null);
+    const nextStatsKey = JSON.stringify(dashboard.stats || null);
+    const dashboardChanged = prevRecentKey !== nextRecentKey || prevStatsKey !== nextStatsKey;
+    state.data.dashboard = dashboard;
+    updateBadgesFromDashboard(dashboard);
+    if (dashboardChanged) {
+      $('#notificationDot')?.classList.remove('hidden');
+      if (source === 'event' && eventInfo?.byRole && eventInfo.byRole !== state.user.role) {
+        toast(state.user.role === 'warden' ? 'New student activity received.' : 'Updated by the hostel warden.', 'info');
+      }
+    }
+
+    const modalOpen = Boolean($('#modalRoot')?.innerHTML || $('#confirmRoot')?.innerHTML);
+    if (modalOpen) return;
+
+    const preserveSearchFocus = () => {
+      const active = document.activeElement;
+      return active && active.id === 'tableSearch'
+        ? { focused: true, start: active.selectionStart, end: active.selectionEnd, value: active.value }
+        : null;
+    };
+    const restoreSearchFocus = (snap) => {
+      if (!snap?.focused) return;
+      const input = $('#tableSearch');
+      if (input) {
+        input.focus();
+        const pos = Math.min(snap.start ?? input.value.length, input.value.length);
+        input.setSelectionRange(pos, Math.min(snap.end ?? pos, input.value.length));
+      }
+    };
+
+    const y = window.scrollY;
+    const focusSnap = preserveSearchFocus();
+    let rerendered = false;
+    if (view === 'overview' && dashboardChanged) {
+      renderOverview(true);
+      rerendered = true;
+    } else if (view === 'room') {
+      const nextRoomId = dashboard.room?._id || null;
+      if (String(state.user.roomId || '') !== String(nextRoomId || '')) {
+        state.user.roomId = nextRoomId;
+        await renderMyRoom();
+        rerendered = true;
+      }
+    } else if (view === 'visitors') {
+      const fresh = (await api('/api/visitors')).visitors;
+      if (JSON.stringify(fresh) !== JSON.stringify(state.data.visitors)) {
+        state.data.visitors = fresh;
+        await renderVisitors(true);
+        rerendered = true;
+      }
+    } else if (view === 'leaves') {
+      const fresh = (await api('/api/leaves')).leaves;
+      if (JSON.stringify(fresh) !== JSON.stringify(state.data.leaves)) {
+        state.data.leaves = fresh;
+        await renderLeaves(true);
+        rerendered = true;
+      }
+    } else if (view === 'fees') {
+      const fresh = (await api('/api/fees')).fees;
+      if (JSON.stringify(fresh) !== JSON.stringify(state.data.fees)) {
+        state.data.fees = fresh;
+        await renderFees(true);
+        rerendered = true;
+      }
+    } else if (view === 'complaints') {
+      const fresh = (await api('/api/complaints')).complaints;
+      if (JSON.stringify(fresh) !== JSON.stringify(state.data.complaints)) {
+        state.data.complaints = fresh;
+        await renderComplaints(true);
+        rerendered = true;
+      }
+    } else if (view === 'rooms') {
+      const [rData, sData] = await Promise.all([api('/api/rooms'), api('/api/students')]);
+      if (JSON.stringify(rData.rooms) !== JSON.stringify(state.data.rooms) || JSON.stringify(sData.students) !== JSON.stringify(state.data.students)) {
+        state.data.rooms = rData.rooms;
+        state.data.students = sData.students;
+        await renderRooms(true);
+        rerendered = true;
+      }
+    } else if (view === 'students') {
+      const fresh = (await api('/api/students')).students;
+      if (JSON.stringify(fresh) !== JSON.stringify(state.data.students)) {
+        state.data.students = fresh;
+        await renderStudents(true);
+        rerendered = true;
+      }
+    }
+    if (rerendered) {
+      initLazyLoaders($('#appContent'));
+      restoreSearchFocus(focusSnap);
+      if (window.scrollY !== y) window.scrollTo({ top: y, behavior: 'auto' });
+    }
+  } catch (_) {
+  } finally {
+    liveSyncRunning = false;
+  }
+}
+
+SYNC_CHANNEL?.addEventListener('message', (e) => { silentSync('event', e.data); });
+window.addEventListener('storage', (e) => {
+  if (e.key === SYNC_STORAGE_KEY && e.newValue) {
+    try { silentSync('event', JSON.parse(e.newValue)); } catch (_) { silentSync('event'); }
+  }
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && state.user) silentSync('focus'); });
+window.addEventListener('focus', () => { if (state.user) silentSync('focus'); });
+setInterval(() => { if (state.user && !document.hidden) silentSync('poll'); }, 4000);
 
 document.addEventListener('click', (event) => {
   const sidebar = $('#sidebar');
@@ -966,11 +1348,26 @@ document.addEventListener('click', (event) => {
   const nav = event.target.closest('[data-view]');
   if (nav) { navigate(nav.dataset.view); return; }
   const filter = event.target.closest('[data-filter-status]');
-  if (filter) { state.filters.status = filter.dataset.filterStatus; renderFilter(); return; }
+  if (filter) {
+    if (STATUS_SEARCH_WORDS.has(normalizeQuery(state.filters.search))) state.filters.search = '';
+    state.filters.status = filter.dataset.filterStatus;
+    renderFilter();
+    return;
+  }
   const genderFilter = event.target.closest('[data-filter-gender]');
-  if (genderFilter) { state.filters.gender = genderFilter.dataset.filterGender; renderFilter(); return; }
+  if (genderFilter) {
+    if (STATUS_SEARCH_WORDS.has(normalizeQuery(state.filters.search))) state.filters.search = '';
+    state.filters.gender = genderFilter.dataset.filterGender;
+    renderFilter();
+    return;
+  }
   const programFilter = event.target.closest('[data-filter-program]');
-  if (programFilter) { state.filters.program = programFilter.dataset.filterProgram; renderFilter(); return; }
+  if (programFilter) {
+    if (STATUS_SEARCH_WORDS.has(normalizeQuery(state.filters.search))) state.filters.search = '';
+    state.filters.program = programFilter.dataset.filterProgram;
+    renderFilter();
+    return;
+  }
   const overviewListBtn = event.target.closest('[data-overview-list]');
   if (overviewListBtn) {
     state.filters.overviewList = overviewListBtn.dataset.overviewList;

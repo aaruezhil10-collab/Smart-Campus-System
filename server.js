@@ -127,12 +127,20 @@ async function seedMemory() {
   ];
 
   memory.fees = [
-    { _id: id('fee', 1), studentId: id('user', 2), title: 'Hostel Fee — Semester 5', amount: 42000, dueDate: iso(now.getTime() + 12 * day), status: 'Pending', createdAt: iso(now - 15 * day) },
+    { _id: id('fee', 1), studentId: id('user', 2), title: 'Hostel Fee — Semester 5', amount: 42000, dueDate: iso(now.getTime() - 10 * day), status: 'Paid', paidAt: iso(now - 12 * day), transactionId: 'TXN7K4M912', createdAt: iso(now - 20 * day) },
     { _id: id('fee', 2), studentId: id('user', 2), title: 'Mess Fee — July', amount: 4500, dueDate: iso(now - 25 * day), status: 'Paid', paidAt: iso(now - 30 * day), transactionId: 'TXN8R2K401', createdAt: iso(now - 45 * day) },
     { _id: id('fee', 3), studentId: id('user', 3), title: 'Hostel Fee — Semester 3', amount: 39000, dueDate: iso(now - 2 * day), status: 'Overdue', createdAt: iso(now - 25 * day) },
-    { _id: id('fee', 4), studentId: id('user', 4), title: 'Hostel Fee — Semester 1', amount: 40000, dueDate: iso(now.getTime() + 8 * day), status: 'Pending', createdAt: iso(now - 18 * day) },
-    { _id: id('fee', 5), studentId: id('user', 5), title: 'Mess Fee — August', amount: 4700, dueDate: iso(now.getTime() + 4 * day), status: 'Paid', paidAt: iso(now - 1 * day), transactionId: 'TXN5A1P229', createdAt: iso(now - 12 * day) },
-    { _id: id('fee', 6), studentId: id('user', 6), title: 'Maintenance Charge', amount: 1800, dueDate: iso(now.getTime() + 15 * day), status: 'Pending', createdAt: iso(now - 5 * day) }
+    { _id: id('fee', 4), studentId: id('user', 4), title: 'Hostel Fee — Semester 1', amount: 40000, dueDate: iso(now.getTime() + 10 * day), status: 'Pending', createdAt: iso(now - 18 * day) },
+    { _id: id('fee', 5), studentId: id('user', 5), title: 'Mess Fee — August', amount: 4700, dueDate: iso(now - 4 * day), status: 'Paid', paidAt: iso(now - 5 * day), transactionId: 'TXN5A1P229', createdAt: iso(now - 12 * day) },
+    { _id: id('fee', 6), studentId: id('user', 6), title: 'Maintenance Charge', amount: 1800, dueDate: iso(now.getTime() + 15 * day), status: 'Pending', createdAt: iso(now - 5 * day) },
+    { _id: id('fee', 7), studentId: id('user', 7), title: 'Hostel Fee — Semester 5', amount: 42000, dueDate: iso(now.getTime() + 12 * day), status: 'Pending', createdAt: iso(now - 7 * day) },
+    { _id: id('fee', 8), studentId: id('user', 8), title: 'Hostel Fee — Semester 3', amount: 43000, dueDate: iso(now - 8 * day), status: 'Paid', paidAt: iso(now - 9 * day), transactionId: 'TXN9M3L104', createdAt: iso(now - 22 * day) },
+    { _id: id('fee', 9), studentId: id('user', 9), title: 'Hostel Fee — Semester 1', amount: 41000, dueDate: iso(now - 6 * day), status: 'Paid', paidAt: iso(now - 7 * day), transactionId: 'TXN3Q7W882', createdAt: iso(now - 20 * day) },
+    { _id: id('fee', 10), studentId: id('user', 10), title: 'Mess Fee — November', amount: 4800, dueDate: iso(now - 3 * day), status: 'Overdue', createdAt: iso(now - 18 * day) },
+    { _id: id('fee', 11), studentId: id('user', 11), title: 'Hostel Fee — Semester 1', amount: 38000, dueDate: iso(now - 5 * day), status: 'Overdue', createdAt: iso(now - 21 * day) },
+    { _id: id('fee', 12), studentId: id('user', 12), title: 'Hostel Fee — Semester 7', amount: 38500, dueDate: iso(now.getTime() + 14 * day), status: 'Pending', createdAt: iso(now - 6 * day) },
+    { _id: id('fee', 13), studentId: id('user', 2), title: 'Mess Fee — December', amount: 4800, dueDate: iso(now.getTime() + 7 * day), status: 'Pending', createdAt: iso(now - 3 * day) },
+    { _id: id('fee', 14), studentId: id('user', 2), title: 'Hostel Maintenance — Q3', amount: 1500, dueDate: iso(now - 4 * day), status: 'Overdue', createdAt: iso(now - 14 * day) }
   ];
 
   memory.complaints = [
@@ -145,7 +153,16 @@ async function seedMemory() {
   memory.visitors = [
     { _id: id('visitor', 1), studentId: id('user', 2), visitorName: 'R. Senthil Kumar', relation: 'Father', phone: '+91 98430 12001', visitDate: iso(now.getTime() + 2 * day), visitTime: '11:00', purpose: 'Personal visit', status: 'Approved', createdAt: iso(now - 1 * day) },
     { _id: id('visitor', 2), studentId: id('user', 4), visitorName: 'Mahesh Verma', relation: 'Father', phone: '+91 98430 12003', visitDate: iso(now), visitTime: '16:30', purpose: 'Deliver books', status: 'Checked In', createdAt: iso(now - 2 * day) },
-    { _id: id('visitor', 3), studentId: id('user', 5), visitorName: 'Riya Patel', relation: 'Sister', phone: '+91 98430 22334', visitDate: iso(now.getTime() + 4 * day), visitTime: '10:30', purpose: 'Weekend visit', status: 'Pending', createdAt: iso(now - 1 * day) }
+    { _id: id('visitor', 3), studentId: id('user', 5), visitorName: 'Riya Patel', relation: 'Sister', phone: '+91 98430 22334', visitDate: iso(now.getTime() + 4 * day), visitTime: '10:30', purpose: 'Weekend visit', status: 'Checked Out', createdAt: iso(now - 3 * day) },
+    { _id: id('visitor', 4), studentId: id('user', 3), visitorName: 'Anil Sharma', relation: 'Father', phone: '+91 98430 12002', visitDate: iso(now.getTime() + 1 * day), visitTime: '14:00', purpose: 'Family visit', status: 'Approved', createdAt: iso(now - 1 * day) },
+    { _id: id('visitor', 5), studentId: id('user', 6), visitorName: 'Rajesh Kannan', relation: 'Father', phone: '+91 98430 12005', visitDate: iso(now), visitTime: '12:00', purpose: 'Submit documents', status: 'Checked In', createdAt: iso(now - 1 * day) },
+    { _id: id('visitor', 6), studentId: id('user', 7), visitorName: 'Rajan Singh', relation: 'Father', phone: '+91 98430 12006', visitDate: iso(now - 1 * day), visitTime: '15:00', purpose: 'Hostel luggage help', status: 'Checked Out', createdAt: iso(now - 4 * day) },
+    { _id: id('visitor', 7), studentId: id('user', 9), visitorName: 'Ganesh Iyer', relation: 'Father', phone: '+91 98430 12008', visitDate: iso(now.getTime() + 3 * day), visitTime: '11:30', purpose: 'Weekend outing pickup', status: 'Pending', createdAt: iso(now - 1 * day) },
+    { _id: id('visitor', 8), studentId: id('user', 11), visitorName: 'Prakash R.', relation: 'Friend', phone: '+91 98430 33445', visitDate: iso(now - 1 * day), visitTime: '20:30', purpose: 'Late evening visit', status: 'Rejected', createdAt: iso(now - 2 * day) },
+    { _id: id('visitor', 9), studentId: id('user', 2), visitorName: 'Lakshmi S.', relation: 'Mother', phone: '+91 98430 12012', visitDate: iso(now.getTime() + 2 * day), visitTime: '11:00', purpose: 'Family visit', status: 'Approved', createdAt: iso(now - 1 * day) },
+    { _id: id('visitor', 10), studentId: id('user', 2), visitorName: 'Arvind K.', relation: 'Brother', phone: '+91 98430 12013', visitDate: iso(now - 2 * day), visitTime: '15:30', purpose: 'Drop luggage', status: 'Checked Out', createdAt: iso(now - 3 * day) },
+    { _id: id('visitor', 11), studentId: id('user', 2), visitorName: 'Karthik M.', relation: 'Friend', phone: '+91 98430 12014', visitDate: iso(now - 1 * day), visitTime: '20:00', purpose: 'Evening visit', status: 'Rejected', createdAt: iso(now - 2 * day) },
+    { _id: id('visitor', 12), studentId: id('user', 2), visitorName: 'Suresh Babu', relation: 'Uncle', phone: '+91 98430 12015', visitDate: iso(now.getTime() + 4 * day), visitTime: '10:30', purpose: 'Weekend pickup', status: 'Pending', createdAt: iso(now - 1 * day) }
   ];
 }
 
@@ -238,7 +255,7 @@ function signToken(user) {
 async function authenticate(req, res, next) {
   try {
     const bearer = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null;
-    const token = req.cookies.hostel_token || bearer;
+    const token = bearer || req.cookies.hostel_token;
     if (!token) return res.status(401).json({ message: 'Authentication required.' });
     const decoded = jwt.verify(token, JWT_SECRET, { issuer: 'smart-hostel' });
     const user = await findById('users', decoded.sub);
@@ -291,7 +308,9 @@ app.post('/api/auth/login', async (req, res) => {
     if (!user || user.role !== role || !user.active || !(await bcrypt.compare(password, user.password))) return res.status(401).json({ message: 'Invalid credentials for the selected portal.' });
     const token = signToken(user);
     res.cookie('hostel_token', token, { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', maxAge: 8 * 60 * 60 * 1000 });
-    res.json({ message: 'Signed in successfully.', user: publicUser(user) });
+    const safeUser = publicUser(user);
+    if (safeUser.role === 'student') safeUser.programLevel = normalizeProgramLevel(safeUser.programLevel, safeUser.course);
+    res.json({ message: 'Signed in successfully.', token, user: safeUser });
   } catch (error) {
     res.status(500).json({ message: 'Unable to sign in right now.' });
   }
@@ -307,7 +326,7 @@ app.post('/api/auth/logout', (_req, res) => {
 app.get('/api/auth/me', async (req, res) => {
   try {
     const bearer = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null;
-    const token = req.cookies.hostel_token || bearer;
+    const token = bearer || req.cookies.hostel_token;
     if (!token) return res.json({ user: null });
     const decoded = jwt.verify(token, JWT_SECRET, { issuer: 'smart-hostel' });
     const user = await findById('users', decoded.sub);
@@ -315,7 +334,7 @@ app.get('/api/auth/me', async (req, res) => {
     const room = user.roomId ? await findById('rooms', user.roomId) : null;
     const safeUser = publicUser(user);
     if (safeUser.role === 'student') safeUser.programLevel = normalizeProgramLevel(safeUser.programLevel, safeUser.course);
-    return res.json({ user: { ...safeUser, room } });
+    return res.json({ token, user: { ...safeUser, room } });
   } catch (_error) {
     res.clearCookie('hostel_token', { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production' });
     return res.json({ user: null });
@@ -323,9 +342,12 @@ app.get('/api/auth/me', async (req, res) => {
 });
 
 app.get('/api/dashboard', authenticate, async (req, res) => {
+  const currentNow = new Date();
   const [rooms, students, leaves, fees, complaints, visitors] = await Promise.all([
     roomsWithOccupancy(), list('users', { role: 'student' }), list('leaves'), list('fees'), list('complaints'), list('visitors')
   ]);
+  for (const fee of fees) if (fee.status === 'Pending' && new Date(fee.dueDate) < currentNow) fee.status = 'Overdue';
+  const studentNameById = new Map(students.map((s) => [String(s._id), s.name || 'Student']));
   if (req.user.role === 'warden') {
     const activeStudents = students.filter((s) => s.active);
     const enrichedStudents = (await enrich(students.map(publicUser))).map((s) => ({
@@ -341,12 +363,24 @@ app.get('/api/dashboard', authenticate, async (req, res) => {
     const collected = fees.filter((f) => f.status === 'Paid').reduce((sum, fee) => sum + Number(fee.amount), 0);
     const pendingAmount = fees.filter((f) => f.status !== 'Paid').reduce((sum, fee) => sum + Number(fee.amount), 0);
     const recent = [
-      ...leaves.map((x) => ({ type: 'leave', title: `${students.find((s) => String(s._id) === String(x.studentId))?.name || 'Student'} requested leave`, status: x.status, at: x.createdAt })),
-      ...complaints.map((x) => ({ type: 'complaint', title: x.subject, status: x.status, at: x.createdAt })),
-      ...visitors.map((x) => ({ type: 'visitor', title: `Visit by ${x.visitorName}`, status: x.status, at: x.createdAt }))
-    ].sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 6);
+      ...leaves.map((x) => ({ type: 'leave', view: 'leaves', title: `${studentNameById.get(String(x.studentId)) || 'Student'} requested leave (${x.destination})`, status: x.status, at: x.updatedAt || x.createdAt })),
+      ...complaints.map((x) => ({ type: 'complaint', view: 'complaints', title: `${studentNameById.get(String(x.studentId)) || 'Student'}: ${x.subject}`, status: x.status, at: x.updatedAt || x.createdAt })),
+      ...visitors.map((x) => ({ type: 'visitor', view: 'visitors', title: `${studentNameById.get(String(x.studentId)) || 'Student'} · Visitor ${x.visitorName}`, status: x.status, at: x.updatedAt || x.createdAt })),
+      ...fees.map((x) => ({ type: 'fee', view: 'fees', title: x.status === 'Paid' ? `${studentNameById.get(String(x.studentId)) || 'Student'} paid ${x.title} (₹${Number(x.amount || 0).toLocaleString('en-IN')})` : `${studentNameById.get(String(x.studentId)) || 'Student'} · ${x.title} (₹${Number(x.amount || 0).toLocaleString('en-IN')})`, status: x.status, at: x.paidAt || x.updatedAt || x.createdAt }))
+    ].sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 12);
     return res.json({
-      stats: { students: activeStudents.length, rooms: rooms.length, occupiedBeds: rooms.reduce((s, r) => s + r.occupiedBeds, 0), totalBeds: rooms.reduce((s, r) => s + r.capacity, 0), pendingLeaves: leaves.filter((x) => x.status === 'Pending').length, openComplaints: complaints.filter((x) => x.status !== 'Resolved').length, visitorsToday: visitors.filter((x) => new Date(x.visitDate).toDateString() === now.toDateString()).length, collected, pendingAmount },
+      stats: {
+        students: activeStudents.length,
+        rooms: rooms.length,
+        occupiedBeds: rooms.reduce((s, r) => s + r.occupiedBeds, 0),
+        totalBeds: rooms.reduce((s, r) => s + r.capacity, 0),
+        pendingLeaves: leaves.filter((x) => x.status === 'Pending').length,
+        openComplaints: complaints.filter((x) => x.status !== 'Resolved').length,
+        pendingVisitors: visitors.filter((x) => x.status === 'Pending').length,
+        visitorsToday: visitors.filter((x) => new Date(x.visitDate).toDateString() === currentNow.toDateString()).length,
+        collected,
+        pendingAmount
+      },
       roomOccupancy: rooms,
       studentBreakdown: {
         counts: { total: enrichedStudents.length, ugTotal: ugStudents.length, pgTotal: pgStudents.length, ugMale: ugMale.length, ugFemale: ugFemale.length, pgMale: pgMale.length, pgFemale: pgFemale.length },
@@ -363,13 +397,31 @@ app.get('/api/dashboard', authenticate, async (req, res) => {
 
   const mine = (items) => items.filter((item) => String(item.studentId) === String(req.user._id));
   const myFees = mine(fees);
+  const myLeaves = mine(leaves);
+  const myComplaints = mine(complaints);
+  const myVisitors = mine(visitors);
   const myRoom = rooms.find((r) => String(r._id) === String(req.user.roomId)) || null;
+  const studentRecent = [
+    ...myVisitors.map((x) => ({ type: 'visitor', view: 'visitors', title: `Visitor pass · ${x.visitorName} (${x.relation})`, status: x.status, at: x.updatedAt || x.createdAt })),
+    ...myLeaves.map((x) => ({ type: 'leave', view: 'leaves', title: `Leave · ${x.destination}${x.wardenNote ? ` — ${x.wardenNote}` : ''}`, status: x.status, at: x.updatedAt || x.createdAt })),
+    ...myComplaints.map((x) => ({ type: 'complaint', view: 'complaints', title: `${x.category}: ${x.subject}${x.resolution ? ` — ${x.resolution}` : ''}`, status: x.status, at: x.updatedAt || x.createdAt })),
+    ...myFees.map((x) => ({ type: 'fee', view: 'fees', title: `${x.title} (₹${Number(x.amount || 0).toLocaleString('en-IN')})`, status: x.status, at: x.paidAt || x.updatedAt || x.createdAt }))
+  ].sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 8);
   res.json({
-    stats: { pendingFees: myFees.filter((x) => x.status !== 'Paid').reduce((s, x) => s + Number(x.amount), 0), pendingLeaves: mine(leaves).filter((x) => x.status === 'Pending').length, openComplaints: mine(complaints).filter((x) => x.status !== 'Resolved').length, approvedVisitors: mine(visitors).filter((x) => ['Approved', 'Checked In'].includes(x.status)).length },
+    stats: {
+      pendingFees: myFees.filter((x) => x.status !== 'Paid').reduce((s, x) => s + Number(x.amount), 0),
+      pendingLeaves: myLeaves.filter((x) => x.status === 'Pending').length,
+      openComplaints: myComplaints.filter((x) => x.status !== 'Resolved').length,
+      pendingVisitors: myVisitors.filter((x) => x.status === 'Pending').length,
+      approvedVisitors: myVisitors.filter((x) => ['Approved', 'Checked In'].includes(x.status)).length
+    },
     room: myRoom,
-    upcomingLeave: mine(leaves).filter((x) => x.status === 'Approved' && new Date(x.toDate) >= new Date()).sort((a, b) => new Date(a.fromDate) - new Date(b.fromDate))[0] || null,
-    recentFees: myFees.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 3),
-    recentComplaints: mine(complaints).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 3)
+    upcomingLeave: myLeaves.filter((x) => x.status === 'Approved' && new Date(x.toDate) >= currentNow).sort((a, b) => new Date(a.fromDate) - new Date(b.fromDate))[0] || null,
+    recentFees: myFees.sort((a, b) => new Date(b.paidAt || b.updatedAt || b.createdAt) - new Date(a.paidAt || a.updatedAt || a.createdAt)).slice(0, 4),
+    recentComplaints: myComplaints.sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt)).slice(0, 4),
+    recentVisitors: myVisitors.sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt)).slice(0, 4),
+    recentLeaves: myLeaves.sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt)).slice(0, 4),
+    recent: studentRecent
   });
 });
 
@@ -588,7 +640,7 @@ app.patch('/api/complaints/:id/status', authenticate, allow('warden'), async (re
 app.get('/api/visitors', authenticate, async (req, res) => {
   let items = await list('visitors');
   if (req.user.role === 'student') items = items.filter((x) => String(x.studentId) === String(req.user._id));
-  res.json({ visitors: await enrich(items.sort((a, b) => new Date(b.visitDate) - new Date(a.visitDate))) });
+  res.json({ visitors: await enrich(items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))) });
 });
 app.post('/api/visitors', authenticate, async (req, res) => {
   const missing = required(req.body, ['visitorName', 'relation', 'phone', 'visitDate', 'visitTime', 'purpose']);
