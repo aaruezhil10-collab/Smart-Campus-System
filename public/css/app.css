@@ -9,7 +9,6 @@ body { min-width: 320px; }
   font-weight: 900 !important;
   text-transform: none !important;
 }
-.hidden { display: none !important; }
 svg { display: block; }
 #loadingScreen {
   transition: opacity 0.35s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.35s cubic-bezier(0.4, 0, 0.2, 1);
@@ -53,7 +52,7 @@ svg { display: block; }
 .logo-mark.dark { background:linear-gradient(145deg, #20c9a7, #0b7c6c); box-shadow:0 8px 25px rgba(20, 184, 154, 0.28); }
 html, body { min-height: 100%; }
 body { overflow-x: hidden; overflow-y: auto; }
-#loginScreen {
+#loginScreen:not(.hidden) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -295,8 +294,8 @@ body { overflow-x: hidden; overflow-y: auto; }
 .role-choice.active { background:#fff; color:#0b1d35; box-shadow:0 4px 16px rgba(15,23,42,.08); }
 .role-choice.active > svg { color:#0b7c6c; }
 .input-wrap { position:relative; min-width:0; }
-.input-wrap > [data-icon], .input-wrap > svg { position:absolute; z-index:2; left:14px; top:50%; transform:translateY(-50%); width:18px; height:18px; display:flex; align-items:center; justify-content:center; color:#94a3b8; pointer-events:none; }
-.input-wrap > [data-icon] svg, .input-wrap > svg { width:18px; height:18px; color:#94a3b8; }
+.input-wrap > [data-icon], .input-wrap > svg, .input-wrap > span:first-child { position:absolute; z-index:2; left:14px; top:50%; transform:translateY(-50%); width:18px; height:18px; display:flex; align-items:center; justify-content:center; color:#94a3b8; pointer-events:none; }
+.input-wrap > [data-icon] svg, .input-wrap > svg, .input-wrap > span:first-child svg { width:18px; height:18px; color:#94a3b8; }
 .password-toggle { position:absolute; z-index:5; right:6px; top:50%; transform:translateY(-50%); width:36px; height:36px; padding:0; display:flex; align-items:center; justify-content:center; color:#94a3b8; background:transparent; border:none; cursor:pointer; border-radius:8px; transition:color 0.15s ease; }
 .password-toggle:hover { color:#0b7c6c; }
 .password-toggle [data-icon], .password-toggle svg { position:static !important; transform:none !important; width:18px !important; height:18px !important; color:inherit !important; }
