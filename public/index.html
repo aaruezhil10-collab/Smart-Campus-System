@@ -1,24 +1,35 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#071528">
-  <meta name="description" content="Smart Campus System — secure, responsive smart hostel administration and student portal.">
+  <meta name="description"
+    content="Smart Campus System — secure, responsive smart hostel administration and student portal.">
   <title>Smart Campus System | Hostel Management</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22><rect width=%2240%22 height=%2240%22 rx=%2210%22 fill=%22%230b7c6c%22/><path d=%22M11 29V14l9-5 9 5v15M15 29v-7h10v7M16 16h2m4 0h2%22 fill=%22none%22 stroke=%22white%22 stroke-width=%222.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/></svg>">
-  <link rel="preload" href="/css/tailwind.css?v=20261209d" as="style">
-  <link rel="preload" href="/css/app.css?v=20261209d" as="style">
-  <link rel="preload" href="/js/app.js?v=20261209d" as="script">
-  <link rel="stylesheet" href="/css/tailwind.css?v=20261209d">
-  <link rel="stylesheet" href="/css/app.css?v=20261209d">
+  <link rel="icon"
+    href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22><rect width=%2240%22 height=%2240%22 rx=%2210%22 fill=%22%230b7c6c%22/><path d=%22M11 29V14l9-5 9 5v15M15 29v-7h10v7M16 16h2m4 0h2%22 fill=%22none%22 stroke=%22white%22 stroke-width=%222.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/></svg>">
+  <link rel="preload" href="/css/tailwind.css?v=20261209f" as="style">
+  <link rel="preload" href="/css/app.css?v=20261209f" as="style">
+  <link rel="preload" href="/js/app.js?v=20261209f" as="script">
+  <link rel="stylesheet" href="/css/tailwind.css?v=20261209f">
+  <link rel="stylesheet" href="/css/app.css?v=20261209f">
 </head>
+
 <body>
   <div id="loadingScreen" class="fixed inset-0 z-[100] flex items-center justify-center bg-navy-950 text-white">
     <div class="text-center">
-      <div class="logo-mark mx-auto mb-4" style="width:44px;height:44px;border-radius:13px;background:linear-gradient(145deg,#20c9a7,#0b7c6c);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 25px rgba(20,184,154,0.35);"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 21V5l6-3 6 3v16M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4"/></svg></div>
+      <div class="logo-mark mx-auto mb-4"
+        style="width:44px;height:44px;border-radius:13px;background:linear-gradient(145deg,#20c9a7,#0b7c6c);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 25px rgba(20,184,154,0.35);">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 21h18M6 21V5l6-3 6 3v16M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4" />
+        </svg></div>
       <p id="loadingStatus" class="text-sm font-semibold tracking-widest text-slate-400">SMART CAMPUS SYSTEM</p>
-      <div class="mx-auto mt-5 h-1 w-32 overflow-hidden rounded-full bg-white/10"><div id="loadingBar" class="loading-bar h-full w-0 bg-brand-500"></div></div>
+      <div class="mx-auto mt-5 h-1 w-32 overflow-hidden rounded-full bg-white/10">
+        <div id="loadingBar" class="loading-bar h-full w-0 bg-brand-500"></div>
+      </div>
     </div>
   </div>
 
@@ -27,10 +38,17 @@
       <!-- Left side: Login Form Container -->
       <div class="login-form-side">
         <div class="login-brand mb-3">
-          <div class="logo-mark shrink-0" style="width:40px;height:40px;border-radius:12px;background:linear-gradient(145deg,#20c9a7,#0b7c6c);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 25px rgba(20,184,154,0.3);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 21V5l6-3 6 3v16M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4"/></svg></div>
+          <div class="logo-mark shrink-0"
+            style="width:40px;height:40px;border-radius:12px;background:linear-gradient(145deg,#20c9a7,#0b7c6c);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 25px rgba(20,184,154,0.3);">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 21h18M6 21V5l6-3 6 3v16M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4" />
+            </svg></div>
           <div class="min-w-0 flex-1">
-            <p class="text-[15px] font-black leading-tight tracking-tight text-navy-950 sm:text-lg"><span class="whitespace-nowrap">Smart Campus</span> <span class="whitespace-nowrap">System</span></p>
-            <small class="mt-0.5 block text-[10px] font-bold uppercase tracking-[.16em] text-slate-400">Secure campus access</small>
+            <p class="text-[15px] font-black leading-tight tracking-tight text-navy-950 sm:text-lg"><span
+                class="whitespace-nowrap">Smart Campus</span> <span class="whitespace-nowrap">System</span></p>
+            <small class="mt-0.5 block text-[10px] font-bold uppercase tracking-[.16em] text-slate-400">Secure campus
+              access</small>
           </div>
         </div>
 
@@ -40,31 +58,59 @@
           <p class="mt-0.5 text-xs leading-4 text-slate-500">Choose your role and enter your registered credentials.</p>
         </div>
 
-        <div id="loginDbStatus" class="mb-3 hidden items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-700">
+        <div id="loginDbStatus"
+          class="mb-3 hidden items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-700">
           <span class="h-2 w-2 shrink-0 rounded-full bg-amber-500"></span>
           <span>MongoDB disconnected — demo mode active</span>
         </div>
 
         <div class="mb-3 grid grid-cols-2 rounded-xl bg-slate-100 p-1" id="roleSwitcher">
-          <button type="button" data-login-role="warden" class="role-choice active"><span data-icon="shield"></span><span><b>Warden</b><small>Admin portal</small></span></button>
-          <button type="button" data-login-role="student" class="role-choice"><span data-icon="user"></span><span><b>Student</b><small>Student portal</small></span></button>
+          <button type="button" data-login-role="warden" class="role-choice active"><span
+              data-icon="shield"></span><span><b>Warden</b><small>Admin portal</small></span></button>
+          <button type="button" data-login-role="student" class="role-choice"><span
+              data-icon="user"></span><span><b>Student</b><small>Student portal</small></span></button>
         </div>
 
         <form id="loginForm" class="space-y-3">
           <input type="hidden" id="loginRole" value="warden">
-          <div><label class="label mb-1 text-xs" for="loginEmail">Email address</label><div class="input-wrap"><span data-icon="mail"></span><input class="input pl-11 h-10 text-xs sm:text-sm" id="loginEmail" type="email" autocomplete="username" placeholder="name@smartstay.edu" required></div></div>
-          <div><div class="mb-1 flex items-center justify-between"><label class="label mb-0 text-xs" for="loginPassword">Password</label><button type="button" class="text-xs font-bold text-brand-700 hover:text-brand-600" data-action="forgot-password">Forgot password?</button></div><div class="input-wrap"><span data-icon="lock"></span><input class="input pl-11 pr-11 h-10 text-xs sm:text-sm" id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your password" required><button type="button" data-action="toggle-password" class="password-toggle" aria-label="Show password"><span data-icon="eye"></span></button></div></div>
-          <label class="flex cursor-pointer items-center gap-2 text-xs text-slate-600"><input id="rememberEmail" type="checkbox" class="h-3.5 w-3.5 rounded border-slate-300 accent-[#0b7c6c]"> Remember my email</label>
-          <button id="loginButton" class="btn-brand h-11 w-full text-sm font-semibold" type="submit"><span>Sign in securely</span><span data-icon="arrow-right"></span></button>
+          <div><label class="label mb-1 text-xs" for="loginEmail">Email address</label>
+            <div class="input-wrap"><span data-icon="mail"></span><input class="input pl-11 h-10 text-xs sm:text-sm"
+                id="loginEmail" type="email" autocomplete="username" placeholder="name@smartstay.edu" required></div>
+          </div>
+          <div>
+            <div class="mb-1 flex items-center justify-between"><label class="label mb-0 text-xs"
+                for="loginPassword">Password</label><button type="button"
+                class="text-xs font-bold text-brand-700 hover:text-brand-600" data-action="forgot-password">Forgot
+                password?</button></div>
+            <div class="input-wrap"><span data-icon="lock"></span><input
+                class="input pl-11 pr-11 h-10 text-xs sm:text-sm" id="loginPassword" type="password"
+                autocomplete="current-password" placeholder="Enter your password" required><button type="button"
+                data-action="toggle-password" class="password-toggle" aria-label="Show password"><span
+                  data-icon="eye"></span></button></div>
+          </div>
+          <label class="flex cursor-pointer items-center gap-2 text-xs text-slate-600"><input id="rememberEmail"
+              type="checkbox" class="h-3.5 w-3.5 rounded border-slate-300 accent-[#0b7c6c]"> Remember my email</label>
+          <button id="loginButton" class="btn-brand h-11 w-full text-sm font-semibold" type="submit"><span>Sign in
+              securely</span><span data-icon="arrow-right"></span></button>
         </form>
 
-        <div class="my-3 flex items-center gap-3"><div class="h-px flex-1 bg-slate-200"></div><span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Quick demo access</span><div class="h-px flex-1 bg-slate-200"></div></div>
-        <button type="button" id="demoCredential" data-action="use-demo" class="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white p-2.5 text-left transition hover:border-brand-500 hover:shadow-card">
-          <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-700"><span data-icon="key"></span></div>
-          <div class="min-w-0 flex-1"><p class="text-xs font-extrabold text-navy-900" id="demoTitle">Warden demo</p><p class="truncate text-[11px] text-slate-500" id="demoEmail">warden@smartstay.edu · Warden@123</p></div>
+        <div class="my-3 flex items-center gap-3">
+          <div class="h-px flex-1 bg-slate-200"></div><span
+            class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Quick demo access</span>
+          <div class="h-px flex-1 bg-slate-200"></div>
+        </div>
+        <button type="button" id="demoCredential" data-action="use-demo"
+          class="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white p-2.5 text-left transition hover:border-brand-500 hover:shadow-card">
+          <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-700"><span
+              data-icon="key"></span></div>
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-extrabold text-navy-900" id="demoTitle">Warden demo</p>
+            <p class="truncate text-[11px] text-slate-500" id="demoEmail">warden@smartstay.edu · Warden@123</p>
+          </div>
           <span class="text-slate-400" data-icon="chevron-right"></span>
         </button>
-        <p class="mt-3 text-center text-[11px] leading-4 text-slate-400">Protected by encrypted authentication · © 2026 Smart Campus System</p>
+        <p class="mt-3 text-center text-[11px] leading-4 text-slate-400">Protected by encrypted authentication · © 2026
+          Smart Campus System</p>
       </div>
 
       <!-- Right side: Visual Artwork Rounded Box (Image 2 style) -->
@@ -75,46 +121,100 @@
           <div class="art-wave"></div>
         </div>
         <div class="login-visual-content">
-          <div class="logo-mark green-glow mb-3" style="width:40px;height:40px;border-radius:12px;background:linear-gradient(145deg,#20c9a7,#0b7c6c);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 25px rgba(20,184,154,0.4);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 21V5l6-3 6 3v16M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4"/></svg></div>
-          <p class="brand-title text-xs font-extrabold uppercase tracking-[.25em] text-teal-300 mb-3">Smart Campus System</p>
-          <h2 class="text-3xl font-black leading-tight text-white lg:text-4xl">Smarter hostel management for a better campus experience.</h2>
-          <p class="brand-desc mt-4 text-sm leading-relaxed text-blue-100/80">Manage rooms, students, fees, leave requests, complaints, and visitor logs in one secure portal.</p>
+          <div class="logo-mark green-glow mb-3"
+            style="width:40px;height:40px;border-radius:12px;background:linear-gradient(145deg,#20c9a7,#0b7c6c);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 25px rgba(20,184,154,0.4);">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 21h18M6 21V5l6-3 6 3v16M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4" />
+            </svg></div>
+          <p class="brand-title text-xs font-extrabold uppercase tracking-[.25em] text-teal-300 mb-3">Smart Campus
+            System</p>
+          <h2 class="text-3xl font-black leading-tight text-white lg:text-4xl">Smarter hostel management for a better
+            campus experience.</h2>
+          <p class="brand-desc mt-4 text-sm leading-relaxed text-blue-100/80">Manage rooms, students, fees, leave
+            requests, complaints, and visitor logs in one secure portal.</p>
         </div>
       </div>
     </div>
   </section>
 
   <section id="appScreen" class="hidden min-h-screen bg-slate-50">
-    <div id="sidebarOverlay" class="fixed inset-0 z-40 lg:hidden cursor-pointer" data-action="close-sidebar" aria-label="Close sidebar"></div>
-    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 flex w-[272px] max-w-[85vw] flex-col overflow-y-auto bg-navy-950 px-4 py-5 text-white transition-transform duration-300">
+    <div id="sidebarOverlay" class="fixed inset-0 z-40 lg:hidden cursor-pointer" data-action="close-sidebar"
+      aria-label="Close sidebar"></div>
+    <aside id="sidebar"
+      class="fixed inset-y-0 left-0 z-50 flex w-[272px] max-w-[85vw] flex-col overflow-y-auto bg-navy-950 px-4 py-5 text-white transition-transform duration-300">
       <div class="flex items-center justify-between gap-2 px-1 pb-6">
-        <div class="flex min-w-0 flex-1 items-center gap-2.5"><div class="logo-mark shrink-0" style="width:40px;height:40px;border-radius:12px;background:linear-gradient(145deg,#20c9a7,#0b7c6c);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 25px rgba(20,184,154,0.3);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M6 21V5l6-3 6 3v16M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4"/></svg></div><div class="min-w-0 flex-1"><p class="text-[14px] font-black leading-[1.2] tracking-[-0.02em] text-white"><span class="whitespace-nowrap">Smart Campus</span> <span class="whitespace-nowrap">System</span></p><p id="portalLabel" class="mt-0.5 text-[10px] font-bold uppercase tracking-[.14em] text-slate-400">Management portal</p></div></div>
-        <button type="button" class="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white lg:hidden cursor-pointer" data-action="close-sidebar" aria-label="Close sidebar"><span data-icon="x" class="pointer-events-none"></span></button>
+        <div class="flex min-w-0 flex-1 items-center gap-2.5">
+          <div class="logo-mark shrink-0"
+            style="width:40px;height:40px;border-radius:12px;background:linear-gradient(145deg,#20c9a7,#0b7c6c);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 25px rgba(20,184,154,0.3);">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 21h18M6 21V5l6-3 6 3v16M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4" />
+            </svg></div>
+          <div class="min-w-0 flex-1">
+            <p class="text-[14px] font-black leading-[1.2] tracking-[-0.02em] text-white"><span
+                class="whitespace-nowrap">Smart Campus</span> <span class="whitespace-nowrap">System</span></p>
+            <p id="portalLabel" class="mt-0.5 text-[10px] font-bold uppercase tracking-[.14em] text-slate-400">
+              Management portal</p>
+          </div>
+        </div>
+        <button type="button"
+          class="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white lg:hidden cursor-pointer"
+          data-action="close-sidebar" aria-label="Close sidebar"><span data-icon="x"
+            class="pointer-events-none"></span></button>
       </div>
       <p class="px-3 pb-2 text-[10px] font-extrabold uppercase tracking-[.18em] text-slate-500">Workspace</p>
       <nav id="mainNav" class="space-y-1"></nav>
       <div class="mt-auto pt-4">
         <div class="mb-3 rounded-2xl border border-white/10 bg-white/[.055] p-3.5">
-          <div class="flex items-center gap-3"><div id="sideAvatar" class="avatar avatar-sm"></div><div class="min-w-0"><p id="sideName" class="truncate text-sm font-bold text-white"></p><p id="sideMeta" class="truncate text-[11px] text-slate-400"></p></div></div>
+          <div class="flex items-center gap-3">
+            <div id="sideAvatar" class="avatar avatar-sm"></div>
+            <div class="min-w-0">
+              <p id="sideName" class="truncate text-sm font-bold text-white"></p>
+              <p id="sideMeta" class="truncate text-[11px] text-slate-400"></p>
+            </div>
+          </div>
         </div>
-        <div id="sidebarDbStatus" class="mb-3 flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] font-bold text-amber-200">
+        <div id="sidebarDbStatus"
+          class="mb-3 flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] font-bold text-amber-200">
           <span class="h-2 w-2 shrink-0 rounded-full bg-amber-400"></span>
           <span>Checking MongoDB…</span>
         </div>
-        <button class="nav-link text-slate-400" data-action="logout"><span data-icon="logout"></span><span>Sign out</span></button>
+        <button class="nav-link text-slate-400" data-action="logout"><span data-icon="logout"></span><span>Sign
+            out</span></button>
       </div>
     </aside>
 
     <main class="min-h-screen min-w-0 lg:ml-[272px]">
-      <header class="sticky top-0 z-30 flex h-16 sm:h-[72px] items-center justify-between gap-2 border-b border-slate-200/80 bg-white/90 px-3 backdrop-blur-xl sm:px-6 lg:px-8">
+      <header
+        class="sticky top-0 z-30 flex h-16 sm:h-[72px] items-center justify-between gap-2 border-b border-slate-200/80 bg-white/90 px-3 backdrop-blur-xl sm:px-6 lg:px-8">
         <div class="flex min-w-0 items-center gap-2.5 sm:gap-3">
-          <button class="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden" data-action="open-sidebar" aria-label="Open menu"><span data-icon="menu"></span></button>
-          <div class="min-w-0"><p id="breadcrumb" class="hidden text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:block">Smart Campus System / Portal</p><h1 id="pageTitle" class="truncate text-base font-black tracking-tight text-navy-950 sm:text-xl">Overview</h1></div>
+          <button
+            class="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden"
+            data-action="open-sidebar" aria-label="Open menu"><span data-icon="menu"></span></button>
+          <div class="min-w-0">
+            <p id="breadcrumb" class="hidden text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:block">
+              Smart Campus System / Portal</p>
+            <h1 id="pageTitle" class="truncate text-base font-black tracking-tight text-navy-950 sm:text-xl">Overview
+            </h1>
+          </div>
         </div>
         <div class="flex shrink-0 items-center gap-1.5 sm:gap-3">
-          <div id="dbStatus" class="hidden items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-700 md:flex"><span class="h-2 w-2 rounded-full bg-emerald-500"></span><span>System online</span></div>
-          <button class="relative flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-50" data-action="notifications" aria-label="Notifications"><span data-icon="bell"></span><span id="notificationDot" class="absolute right-2 top-2 h-2 w-2 rounded-full border-2 border-white bg-amber-500"></span></button>
-          <button class="flex min-h-10 items-center gap-2 rounded-xl p-1 transition hover:bg-slate-100" data-action="profile" aria-label="Profile"><div id="topAvatar" class="avatar avatar-sm"></div><span class="hidden text-left md:block"><b id="topName" class="block max-w-32 truncate text-xs text-navy-900"></b><small id="topRole" class="block text-[10px] capitalize text-slate-400"></small></span><span class="hidden text-slate-400 md:block" data-icon="chevron-down"></span></button>
+          <div id="dbStatus"
+            class="hidden items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-700 md:flex">
+            <span class="h-2 w-2 rounded-full bg-emerald-500"></span><span>System online</span></div>
+          <button
+            class="relative flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-50"
+            data-action="notifications" aria-label="Notifications"><span data-icon="bell"></span><span
+              id="notificationDot"
+              class="absolute right-2 top-2 h-2 w-2 rounded-full border-2 border-white bg-amber-500"></span></button>
+          <button class="flex min-h-10 items-center gap-2 rounded-xl p-1 transition hover:bg-slate-100"
+            data-action="profile" aria-label="Profile">
+            <div id="topAvatar" class="avatar avatar-sm"></div><span class="hidden text-left md:block"><b id="topName"
+                class="block max-w-32 truncate text-xs text-navy-900"></b><small id="topRole"
+                class="block text-[10px] capitalize text-slate-400"></small></span><span
+              class="hidden text-slate-400 md:block" data-icon="chevron-down"></span>
+          </button>
         </div>
       </header>
       <div id="appContent" class="mx-auto w-full min-w-0 max-w-[1600px] p-4 sm:p-6 lg:p-8"></div>
@@ -122,9 +222,12 @@
   </section>
 
   <div id="modalRoot"></div>
-  <div id="toastRoot" class="pointer-events-none fixed bottom-3 left-3 right-3 z-[200] flex flex-col gap-3 sm:bottom-5 sm:left-auto sm:right-5 sm:w-full sm:max-w-sm"></div>
+  <div id="toastRoot"
+    class="pointer-events-none fixed bottom-3 left-3 right-3 z-[200] flex flex-col gap-3 sm:bottom-5 sm:left-auto sm:right-5 sm:w-full sm:max-w-sm">
+  </div>
   <div id="confirmRoot"></div>
 
   <script src="/js/app.js?v=20261209"></script>
 </body>
+
 </html>

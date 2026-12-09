@@ -113,14 +113,14 @@ const TITLES = {
 
 const TAB_TOKEN_KEY = 'smartstay_tab_token';
 const getTabToken = () => { try { return sessionStorage.getItem(TAB_TOKEN_KEY) || ''; } catch (_) { return ''; } };
-const setTabToken = (token) => { try { if (token) sessionStorage.setItem(TAB_TOKEN_KEY, token); else sessionStorage.removeItem(TAB_TOKEN_KEY); } catch (_) {} };
+const setTabToken = (token) => { try { if (token) sessionStorage.setItem(TAB_TOKEN_KEY, token); else sessionStorage.removeItem(TAB_TOKEN_KEY); } catch (_) { } };
 const SYNC_CHANNEL = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('smartstay-sync') : null;
 const SYNC_STORAGE_KEY = 'smartstay_sync_event';
 
 function notifyPortalSync(moduleName = 'all') {
   const payload = { module: moduleName, byRole: state.user?.role || '', at: Date.now(), nonce: Math.random().toString(36).slice(2, 7) };
-  try { SYNC_CHANNEL?.postMessage(payload); } catch (_) {}
-  try { localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
+  try { SYNC_CHANNEL?.postMessage(payload); } catch (_) { }
+  try { localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify(payload)); } catch (_) { }
 }
 
 async function api(url, options = {}) {
@@ -330,30 +330,45 @@ function setupApp() {
   renderNav();
 }
 
-async function navigate(view) {
+function hasCachedViewData(view) {
+  if (view === 'reports' || view === 'profile') return true;
+  if (view === 'overview') return Boolean(state.data.dashboard);
+  if (view === 'room') return Boolean(state.data.rooms);
+  if (view === 'rooms') return Boolean(state.data.rooms && state.data.students);
+  if (view === 'students') return Boolean(state.data.students);
+  if (view === 'leaves') return Boolean(state.data.leaves);
+  if (view === 'fees') return Boolean(state.data.fees && (state.user.role !== 'warden' || state.data.students));
+  if (view === 'complaints') return Boolean(state.data.complaints);
+  if (view === 'visitors') return Boolean(state.data.visitors && (state.user.role !== 'warden' || state.data.students));
+  return false;
+}
+
+async function navigate(view, { fresh = false } = {}) {
   state.view = view;
   state.filters = {};
   $('#pageTitle').textContent = TITLES[view] || 'Smart Campus System';
   $('#breadcrumb').textContent = `Smart Campus System / ${state.user.role === 'warden' ? 'Warden' : 'Student'} portal`;
   renderNav();
   closeSidebar();
-  skeletonPage();
+  const useCache = !fresh && hasCachedViewData(view);
+  if (!useCache) skeletonPage();
   try {
-    if (view === 'overview') await renderOverview();
-    else if (view === 'rooms') await renderRooms();
-    else if (view === 'room') await renderMyRoom();
-    else if (view === 'students') await renderStudents();
-    else if (view === 'leaves') await renderLeaves();
-    else if (view === 'fees') await renderFees();
-    else if (view === 'complaints') await renderComplaints();
-    else if (view === 'visitors') await renderVisitors();
+    if (view === 'overview') await renderOverview(useCache);
+    else if (view === 'rooms') await renderRooms(useCache);
+    else if (view === 'room') await renderMyRoom(useCache);
+    else if (view === 'students') await renderStudents(useCache);
+    else if (view === 'leaves') await renderLeaves(useCache);
+    else if (view === 'fees') await renderFees(useCache);
+    else if (view === 'complaints') await renderComplaints(useCache);
+    else if (view === 'visitors') await renderVisitors(useCache);
     else if (view === 'reports') renderReports();
     else if (view === 'profile') renderProfile();
-    if (view !== 'overview') {
-      api('/api/dashboard').then((d) => { state.data.dashboard = d; updateBadgesFromDashboard(d); }).catch(() => {});
+    if (useCache) {
+      silentSync('nav');
+    } else if (view !== 'overview') {
+      api('/api/dashboard').then((d) => { state.data.dashboard = d; updateBadgesFromDashboard(d); }).catch(() => { });
     }
-    initLazyLoaders($('#appContent'));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
   } catch (error) {
     $('#appContent').innerHTML = emptyState('alert', 'Unable to load this page', error.message, `<button class="btn-secondary mt-4" data-view="${view}">Try again</button>`);
     toast(error.message, 'error');
@@ -385,10 +400,10 @@ function renderWardenOverview(data) {
   ];
   $('#appContent').innerHTML = `${pageHeader('Operations at a glance', `Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, ${state.user.name.split(' ')[0]}`, 'Here’s what is happening across the hostel today.', `<button class="btn-secondary" data-action="download-report" data-type="students">${icon('download', 17)} Export students</button><button class="btn-brand" data-action="add-student">${icon('plus', 17)} Add student</button>`)}
   <div class="grid gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4">
-    ${metric('users', s.students, 'Active students', `UG ${c.ugTotal} · PG ${c.pgTotal}`, ['#2563eb','#eff6ff'])}
-    ${metric('bed', `${s.occupiedBeds}/${s.totalBeds}`, 'Beds occupied', `${occupancy}% current occupancy`, ['#0b7c6c','#ecfdf9'])}
-    ${metric('calendar', s.pendingLeaves, 'Pending leave requests', 'Awaiting your review', ['#d97706','#fffbeb'])}
-    ${metric('rupee', money(s.collected), 'Fees collected', `${money(s.pendingAmount)} outstanding`, ['#7c3aed','#f5f3ff'])}
+    ${metric('users', s.students, 'Active students', `UG ${c.ugTotal} · PG ${c.pgTotal}`, ['#2563eb', '#eff6ff'])}
+    ${metric('bed', `${s.occupiedBeds}/${s.totalBeds}`, 'Beds occupied', `${occupancy}% current occupancy`, ['#0b7c6c', '#ecfdf9'])}
+    ${metric('calendar', s.pendingLeaves, 'Pending leave requests', 'Awaiting your review', ['#d97706', '#fffbeb'])}
+    ${metric('rupee', money(s.collected), 'Fees collected', `${money(s.pendingAmount)} outstanding`, ['#7c3aed', '#f5f3ff'])}
   </div>
   <div class="mt-5 grid gap-5 xl:grid-cols-[1.65fr_1fr]">
     <div class="card p-4 sm:p-6">
@@ -413,10 +428,10 @@ function renderWardenOverview(data) {
       <div class="min-w-0"><h3 class="section-title">UG &amp; PG student directory</h3><p class="mt-1 text-xs text-slate-500">Admin-only breakdown of UG &amp; PG totals, UG Male, UG Female, PG Male and PG Female students</p></div>
       <button class="filter-pill self-start sm:self-auto" data-view="students">Manage directory ${icon('chevron-right', 14)}</button>
     </div>
-    <div id="overviewListTabs" class="mt-4 flex flex-wrap gap-2">${listTabs.map(([key, label]) => `<button class="filter-pill ${state.filters.overviewList===key?'active':''}" data-overview-list="${key}">${esc(label)}</button>`).join('')}</div>
+    <div id="overviewListTabs" class="mt-4 flex flex-wrap gap-2">${listTabs.map(([key, label]) => `<button class="filter-pill ${state.filters.overviewList === key ? 'active' : ''}" data-overview-list="${key}">${esc(label)}</button>`).join('')}</div>
     <div id="overviewStudentLists" class="mt-5">${renderOverviewStudentListsBody(breakdown, state.filters.overviewList)}</div>
   </div>
-  <div class="card mt-5 p-4 sm:p-6"><div class="flex items-center justify-between"><div><h3 class="section-title">Recent activity</h3><p class="mt-1 text-xs text-slate-500">Latest events across all modules</p></div><span class="text-xs font-bold text-slate-400">Live feed</span></div><div class="mt-5 grid gap-x-8 md:grid-cols-2">${data.recent.length ? data.recent.map(activityRow).join('') : emptyState('activity','No recent activity','New updates will appear here.')}</div></div>`;
+  <div class="card mt-5 p-4 sm:p-6"><div class="flex items-center justify-between"><div><h3 class="section-title">Recent activity</h3><p class="mt-1 text-xs text-slate-500">Latest events across all modules</p></div><span class="text-xs font-bold text-slate-400">Live feed</span></div><div class="mt-5 grid gap-x-8 md:grid-cols-2">${data.recent.length ? data.recent.map(activityRow).join('') : emptyState('activity', 'No recent activity', 'New updates will appear here.')}</div></div>`;
 }
 
 function renderOverviewStudentRow(student) {
@@ -517,30 +532,30 @@ function activityRow(item) {
 function renderStudentOverview(data) {
   const s = data.stats;
   const recentRequests = data.recent || [];
-  $('#appContent').innerHTML = `${pageHeader('My hostel', `Welcome back, ${state.user.name.split(' ')[0]}`, 'Your room, requests and payments — all in one place.', `<button class="btn-secondary" data-action="request-visitor">${icon('visitor',17)} Visitor pass</button><button class="btn-brand" data-action="request-leave">${icon('plus',17)} Request leave</button>`)}
+  $('#appContent').innerHTML = `${pageHeader('My hostel', `Welcome back, ${state.user.name.split(' ')[0]}`, 'Your room, requests and payments — all in one place.', `<button class="btn-secondary" data-action="request-visitor">${icon('visitor', 17)} Visitor pass</button><button class="btn-brand" data-action="request-leave">${icon('plus', 17)} Request leave</button>`)}
   <div class="grid gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4">
-    ${metric('rupee', money(s.pendingFees), 'Fees due', s.pendingFees ? 'Review payment details' : 'You are all caught up', ['#7c3aed','#f5f3ff'])}
-    ${metric('calendar', s.pendingLeaves, 'Leave awaiting approval', 'Track warden decisions', ['#d97706','#fffbeb'])}
-    ${metric('wrench', s.openComplaints, 'Open complaints', 'Maintenance requests', ['#dc2626','#fef2f2'])}
-    ${metric('visitor', s.approvedVisitors, 'Active visitor passes', `${s.pendingVisitors || 0} pending · Approved / checked in`, ['#0284c7','#f0f9ff'])}
+    ${metric('rupee', money(s.pendingFees), 'Fees due', s.pendingFees ? 'Review payment details' : 'You are all caught up', ['#7c3aed', '#f5f3ff'])}
+    ${metric('calendar', s.pendingLeaves, 'Leave awaiting approval', 'Track warden decisions', ['#d97706', '#fffbeb'])}
+    ${metric('wrench', s.openComplaints, 'Open complaints', 'Maintenance requests', ['#dc2626', '#fef2f2'])}
+    ${metric('visitor', s.approvedVisitors, 'Active visitor passes', `${s.pendingVisitors || 0} pending · Approved / checked in`, ['#0284c7', '#f0f9ff'])}
   </div>
   <div class="mt-5 grid gap-5 xl:grid-cols-[1.4fr_1fr]">
     ${studentRoomCard(data.room)}
     <div class="card overflow-hidden"><div class="bg-navy-950 p-5 text-white"><div class="flex items-start justify-between gap-3"><div class="min-w-0"><p class="text-[10px] font-extrabold uppercase tracking-[.16em] text-brand-500">Digital hostel ID</p><h3 class="mt-2 truncate text-lg font-black">${esc(state.user.name)}</h3><p class="mt-1 text-xs text-slate-400">${esc(state.user.studentId)}</p></div><div class="logo-mark"><span class="logo-building"></span></div></div></div><div class="grid grid-cols-2 gap-4 p-5 text-xs"><div class="min-w-0"><span class="text-slate-400">Course</span><b class="mt-1 block break-words text-navy-900">${esc(state.user.course || '—')}</b></div><div class="min-w-0"><span class="text-slate-400">Year</span><b class="mt-1 block text-navy-900">${esc(state.user.year || '—')}</b></div><div class="min-w-0"><span class="text-slate-400">Room</span><b class="mt-1 block text-navy-900">${esc(data.room?.number || 'Not allocated')}</b></div><div class="min-w-0"><span class="text-slate-400">Status</span><div class="mt-1">${statusBadge('Active')}</div></div></div></div>
   </div>
   <div class="card mt-5 p-4 sm:p-6">
-    <div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="section-title">Recent requests &amp; warden updates</h3><p class="mt-1 text-xs text-slate-500">Live updates on your visitor passes, leave approvals, fees and complaints</p></div><button class="filter-pill" data-view="visitors">Visitor passes ${icon('chevron-right',14)}</button></div>
-    <div class="mt-4 grid gap-x-8 md:grid-cols-2">${recentRequests.length ? recentRequests.map(activityRow).join('') : emptyState('activity','No activity yet','Requests and approvals will appear here.')}</div>
+    <div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="section-title">Recent requests &amp; warden updates</h3><p class="mt-1 text-xs text-slate-500">Live updates on your visitor passes, leave approvals, fees and complaints</p></div><button class="filter-pill" data-view="visitors">Visitor passes ${icon('chevron-right', 14)}</button></div>
+    <div class="mt-4 grid gap-x-8 md:grid-cols-2">${recentRequests.length ? recentRequests.map(activityRow).join('') : emptyState('activity', 'No activity yet', 'Requests and approvals will appear here.')}</div>
   </div>
   <div class="mt-5 grid gap-5 xl:grid-cols-2">
-    <div class="card p-4 sm:p-6"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="section-title">Recent fees</h3><p class="mt-1 text-xs text-slate-500">Your latest charges and payments</p></div><button class="filter-pill" data-view="fees">View all ${icon('chevron-right',14)}</button></div><div class="mt-4">${data.recentFees.length ? data.recentFees.map((f) => `<div class="flex items-center gap-3 border-b border-slate-100 py-3 last:border-0"><div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600">${icon('receipt',18)}</div><div class="min-w-0 flex-1"><p class="truncate text-xs font-bold text-navy-900">${esc(f.title)}</p><p class="mt-1 text-[10px] text-slate-400">Due ${formatDate(f.dueDate)}</p></div><div class="shrink-0 text-right"><b class="text-xs text-navy-900">${money(f.amount)}</b><div class="mt-1">${statusBadge(f.status)}</div></div></div>`).join('') : emptyState('wallet','No fees yet','Your charges will appear here.')}</div></div>
-    <div class="card p-4 sm:p-6"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="section-title">Complaint updates</h3><p class="mt-1 text-xs text-slate-500">Status of your recent service requests</p></div><button class="filter-pill" data-view="complaints">View all ${icon('chevron-right',14)}</button></div><div class="mt-4">${data.recentComplaints.length ? data.recentComplaints.map((c) => `<div class="flex items-center gap-3 border-b border-slate-100 py-3 last:border-0"><div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">${icon('wrench',18)}</div><div class="min-w-0 flex-1"><p class="truncate text-xs font-bold text-navy-900">${esc(c.subject)}</p><p class="mt-1 text-[10px] text-slate-400">${esc(c.category)} · ${relative(c.createdAt)}</p></div>${statusBadge(c.status)}</div>`).join('') : emptyState('wrench','No complaints','Everything looks good.')}</div></div>
+    <div class="card p-4 sm:p-6"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="section-title">Recent fees</h3><p class="mt-1 text-xs text-slate-500">Your latest charges and payments</p></div><button class="filter-pill" data-view="fees">View all ${icon('chevron-right', 14)}</button></div><div class="mt-4">${data.recentFees.length ? data.recentFees.map((f) => `<div class="flex items-center gap-3 border-b border-slate-100 py-3 last:border-0"><div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600">${icon('receipt', 18)}</div><div class="min-w-0 flex-1"><p class="truncate text-xs font-bold text-navy-900">${esc(f.title)}</p><p class="mt-1 text-[10px] text-slate-400">Due ${formatDate(f.dueDate)}</p></div><div class="shrink-0 text-right"><b class="text-xs text-navy-900">${money(f.amount)}</b><div class="mt-1">${statusBadge(f.status)}</div></div></div>`).join('') : emptyState('wallet', 'No fees yet', 'Your charges will appear here.')}</div></div>
+    <div class="card p-4 sm:p-6"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="section-title">Complaint updates</h3><p class="mt-1 text-xs text-slate-500">Status of your recent service requests</p></div><button class="filter-pill" data-view="complaints">View all ${icon('chevron-right', 14)}</button></div><div class="mt-4">${data.recentComplaints.length ? data.recentComplaints.map((c) => `<div class="flex items-center gap-3 border-b border-slate-100 py-3 last:border-0"><div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">${icon('wrench', 18)}</div><div class="min-w-0 flex-1"><p class="truncate text-xs font-bold text-navy-900">${esc(c.subject)}</p><p class="mt-1 text-[10px] text-slate-400">${esc(c.category)} · ${relative(c.createdAt)}</p></div>${statusBadge(c.status)}</div>`).join('') : emptyState('wrench', 'No complaints', 'Everything looks good.')}</div></div>
   </div>`;
 }
 
 function studentRoomCard(room) {
-  if (!room) return `<div class="card p-6">${emptyState('bed','Room not yet allocated','Your warden will assign a room. You can still use all other portal services.')}</div>`;
-  return `<div class="card overflow-hidden"><div class="flex flex-col gap-5 p-4 sm:flex-row sm:p-6"><div class="flex h-28 w-full shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-50 to-sky-50 text-brand-700 sm:w-36">${icon('building',58)}</div><div class="min-w-0 flex-1"><div class="flex flex-wrap items-start justify-between gap-2"><div class="min-w-0"><div class="flex flex-wrap items-center gap-2"><span class="badge bg-brand-50 text-brand-700">${esc(room.block)}</span>${genderBadge(room.gender)}</div><h3 class="mt-3 text-2xl font-black tracking-tight text-navy-950 sm:text-3xl">Room ${esc(room.number)}</h3><p class="mt-1 text-sm text-slate-500">Floor ${room.floor} · ${esc(room.type)}</p></div>${statusBadge(room.status)}</div><div class="mt-4 flex flex-wrap gap-2">${(room.amenities || []).map((a) => `<span class="rounded-lg bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">${esc(a)}</span>`).join('')}</div></div></div><div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-4 py-3 sm:px-6"><p class="text-xs text-slate-500"><b class="text-navy-900">${room.occupiedBeds}</b> of ${room.capacity} beds occupied</p><button class="text-xs font-extrabold text-brand-700" data-view="room">View room details →</button></div></div>`;
+  if (!room) return `<div class="card p-6">${emptyState('bed', 'Room not yet allocated', 'Your warden will assign a room. You can still use all other portal services.')}</div>`;
+  return `<div class="card overflow-hidden"><div class="flex flex-col gap-5 p-4 sm:flex-row sm:p-6"><div class="flex h-28 w-full shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-50 to-sky-50 text-brand-700 sm:w-36">${icon('building', 58)}</div><div class="min-w-0 flex-1"><div class="flex flex-wrap items-start justify-between gap-2"><div class="min-w-0"><div class="flex flex-wrap items-center gap-2"><span class="badge bg-brand-50 text-brand-700">${esc(room.block)}</span>${genderBadge(room.gender)}</div><h3 class="mt-3 text-2xl font-black tracking-tight text-navy-950 sm:text-3xl">Room ${esc(room.number)}</h3><p class="mt-1 text-sm text-slate-500">Floor ${room.floor} · ${esc(room.type)}</p></div>${statusBadge(room.status)}</div><div class="mt-4 flex flex-wrap gap-2">${(room.amenities || []).map((a) => `<span class="rounded-lg bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">${esc(a)}</span>`).join('')}</div></div></div><div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-4 py-3 sm:px-6"><p class="text-xs text-slate-500"><b class="text-navy-900">${room.occupiedBeds}</b> of ${room.capacity} beds occupied</p><button class="text-xs font-extrabold text-brand-700" data-view="room">View room details →</button></div></div>`;
 }
 
 async function renderRooms(skipFetch = false) {
@@ -563,25 +578,26 @@ async function renderRooms(skipFetch = false) {
   const maleRooms = all.filter((r) => r.gender === 'Male');
   const femaleRooms = all.filter((r) => r.gender === 'Female');
   const totalBeds = all.reduce((s, r) => s + r.capacity, 0); const occupied = all.reduce((s, r) => s + r.occupiedBeds, 0);
-  $('#appContent').innerHTML = `${pageHeader('Hostel inventory','Rooms & occupancy','Create separate male and female rooms, monitor vacancies and assign residents.', `<button class="btn-secondary" data-action="download-report" data-type="rooms">${icon('download',17)} Export</button><button class="btn-brand" data-action="add-room">${icon('plus',17)} Add room</button>`)}
-  <div class="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4"><div class="card p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total rooms</p><p class="mt-1 text-2xl font-black text-navy-950">${all.length}</p><p class="mt-0.5 text-[11px] text-slate-500">${totalBeds ? Math.round(occupied/totalBeds*100) : 0}% occupancy</p></div><div class="card p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Male rooms</p><p class="mt-1 text-2xl font-black text-sky-700">${maleRooms.length}</p><p class="mt-0.5 text-[11px] text-slate-500">${maleRooms.reduce((s, r) => s + r.vacantBeds, 0)} vacant beds</p></div><div class="card p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Female rooms</p><p class="mt-1 text-2xl font-black text-rose-700">${femaleRooms.length}</p><p class="mt-0.5 text-[11px] text-slate-500">${femaleRooms.reduce((s, r) => s + r.vacantBeds, 0)} vacant beds</p></div><div class="card p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Vacant beds</p><p class="mt-1 text-2xl font-black text-brand-700">${Math.max(0,totalBeds-occupied)}</p><p class="mt-0.5 text-[11px] text-slate-500">${occupied} of ${totalBeds} occupied</p></div></div>
-  <div class="card mb-5 flex flex-col gap-3 p-3 xl:flex-row xl:items-center"><div class="input-wrap flex-1 min-w-0"><span>${icon('search',17)}</span><input id="tableSearch" class="input pl-11" placeholder="Search room, block, type or gender…" value="${esc(state.filters.search || '')}"></div><div class="flex flex-wrap gap-2">${['All','Male','Female'].map((g) => `<button class="filter-pill ${gender===g?'active':''}" data-filter-gender="${g}">${g === 'All' ? 'All wings' : `${g} rooms`}</button>`).join('')}<span class="hidden h-6 w-px self-center bg-slate-200 sm:block"></span>${['All','Available','Occupied','Maintenance'].map((x) => `<button class="filter-pill ${status===x?'active':''}" data-filter-status="${x}">${x}</button>`).join('')}</div></div>
-  ${rooms.length ? `<div class="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">${rooms.map(roomCard).join('')}</div>` : `<div class="card">${emptyState('bed','No rooms found','Try changing your search or filter.',`<button class="btn-brand mt-4" data-action="add-room">${icon('plus',16)} Add room</button>`)}</div>`}`;
-  $('#tableSearch')?.addEventListener('input', (e) => { state.filters.search = e.target.value; renderRooms(true); const input=$('#tableSearch'); input.focus(); input.setSelectionRange(input.value.length,input.value.length); });
+  $('#appContent').innerHTML = `${pageHeader('Hostel inventory', 'Rooms & occupancy', 'Create separate male and female rooms, monitor vacancies and assign residents.', `<button class="btn-secondary" data-action="download-report" data-type="rooms">${icon('download', 17)} Export</button><button class="btn-brand" data-action="add-room">${icon('plus', 17)} Add room</button>`)}
+  <div class="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4"><div class="card p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total rooms</p><p class="mt-1 text-2xl font-black text-navy-950">${all.length}</p><p class="mt-0.5 text-[11px] text-slate-500">${totalBeds ? Math.round(occupied / totalBeds * 100) : 0}% occupancy</p></div><div class="card p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Male rooms</p><p class="mt-1 text-2xl font-black text-sky-700">${maleRooms.length}</p><p class="mt-0.5 text-[11px] text-slate-500">${maleRooms.reduce((s, r) => s + r.vacantBeds, 0)} vacant beds</p></div><div class="card p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Female rooms</p><p class="mt-1 text-2xl font-black text-rose-700">${femaleRooms.length}</p><p class="mt-0.5 text-[11px] text-slate-500">${femaleRooms.reduce((s, r) => s + r.vacantBeds, 0)} vacant beds</p></div><div class="card p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Vacant beds</p><p class="mt-1 text-2xl font-black text-brand-700">${Math.max(0, totalBeds - occupied)}</p><p class="mt-0.5 text-[11px] text-slate-500">${occupied} of ${totalBeds} occupied</p></div></div>
+  <div class="card mb-5 flex flex-col gap-3 p-3 xl:flex-row xl:items-center"><div class="input-wrap flex-1 min-w-0"><span>${icon('search', 17)}</span><input id="tableSearch" class="input pl-11" placeholder="Search room, block, type or gender…" value="${esc(state.filters.search || '')}"></div><div class="flex flex-wrap gap-2">${['All', 'Male', 'Female'].map((g) => `<button class="filter-pill ${gender === g ? 'active' : ''}" data-filter-gender="${g}">${g === 'All' ? 'All wings' : `${g} rooms`}</button>`).join('')}<span class="hidden h-6 w-px self-center bg-slate-200 sm:block"></span>${['All', 'Available', 'Occupied', 'Maintenance'].map((x) => `<button class="filter-pill ${status === x ? 'active' : ''}" data-filter-status="${x}">${x}</button>`).join('')}</div></div>
+  ${rooms.length ? `<div class="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">${rooms.map(roomCard).join('')}</div>` : `<div class="card">${emptyState('bed', 'No rooms found', 'Try changing your search or filter.', `<button class="btn-brand mt-4" data-action="add-room">${icon('plus', 16)} Add room</button>`)}</div>`}`;
+  $('#tableSearch')?.addEventListener('input', (e) => { state.filters.search = e.target.value; renderRooms(true); const input = $('#tableSearch'); input.focus(); input.setSelectionRange(input.value.length, input.value.length); });
 }
 
 function roomCard(room) {
   const pct = Math.min(100, Math.round(room.occupiedBeds / room.capacity * 100));
-  return `<div class="card room-card"><div class="flex items-start justify-between gap-2"><div><span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">${esc(room.block)} · Floor ${room.floor}</span><h3 class="mt-1 text-2xl font-black text-navy-950">${esc(room.number)}</h3><p class="text-xs text-slate-500">${esc(room.type)} room</p></div><div class="flex flex-col items-end gap-1.5">${statusBadge(room.status)}${genderBadge(room.gender)}</div></div><div class="mt-5"><div class="mb-2 flex justify-between text-[11px]"><span class="font-bold text-slate-600">${room.occupiedBeds}/${room.capacity} beds occupied</span><span class="font-extrabold ${room.vacantBeds?'text-brand-700':'text-slate-400'}">${room.vacantBeds} vacant</span></div><div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div></div><div class="mt-4 flex min-h-8 items-center justify-between"><div class="occupant-stack">${room.occupants.length ? room.occupants.slice(0,4).map((o)=>`<div class="mini-avatar" title="${esc(o.name)} (${esc(o.gender||'')})">${initials(o.name)}</div>`).join('') : '<span class="text-[11px] text-slate-400">No occupants</span>'}</div><div class="flex"><button class="action-btn" data-action="room-details" data-id="${room._id}" title="View">${icon('eye',17)}</button><button class="action-btn" data-action="allocate-room" data-id="${room._id}" title="Allocate">${icon('users',17)}</button><button class="action-btn" data-action="edit-room" data-id="${room._id}" title="Edit">${icon('edit',17)}</button><button class="action-btn danger" data-action="delete-room" data-id="${room._id}" title="Delete">${icon('trash',17)}</button></div></div></div>`;
+  return `<div class="card room-card"><div class="flex items-start justify-between gap-2"><div><span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">${esc(room.block)} · Floor ${room.floor}</span><h3 class="mt-1 text-2xl font-black text-navy-950">${esc(room.number)}</h3><p class="text-xs text-slate-500">${esc(room.type)} room</p></div><div class="flex flex-col items-end gap-1.5">${statusBadge(room.status)}${genderBadge(room.gender)}</div></div><div class="mt-5"><div class="mb-2 flex justify-between text-[11px]"><span class="font-bold text-slate-600">${room.occupiedBeds}/${room.capacity} beds occupied</span><span class="font-extrabold ${room.vacantBeds ? 'text-brand-700' : 'text-slate-400'}">${room.vacantBeds} vacant</span></div><div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div></div><div class="mt-4 flex min-h-8 items-center justify-between"><div class="occupant-stack">${room.occupants.length ? room.occupants.slice(0, 4).map((o) => `<div class="mini-avatar" title="${esc(o.name)} (${esc(o.gender || '')})">${initials(o.name)}</div>`).join('') : '<span class="text-[11px] text-slate-400">No occupants</span>'}</div><div class="flex"><button class="action-btn" data-action="room-details" data-id="${room._id}" title="View">${icon('eye', 17)}</button><button class="action-btn" data-action="allocate-room" data-id="${room._id}" title="Allocate">${icon('users', 17)}</button><button class="action-btn" data-action="edit-room" data-id="${room._id}" title="Edit">${icon('edit', 17)}</button><button class="action-btn danger" data-action="delete-room" data-id="${room._id}" title="Delete">${icon('trash', 17)}</button></div></div></div>`;
 }
 
-async function renderMyRoom() {
-  const { rooms } = await api('/api/rooms');
+async function renderMyRoom(skipFetch = false) {
+  if (!skipFetch || !state.data.rooms) state.data.rooms = (await api('/api/rooms')).rooms;
+  const rooms = state.data.rooms;
   const room = rooms.find((r) => String(r._id) === String(state.user.roomId));
-  if (!room) { $('#appContent').innerHTML = pageHeader('Accommodation','My room','Room and roommate information.') + `<div class="card">${emptyState('bed','No room allocated','Please contact your warden if you believe this is a mistake.')}</div>`; return; }
-  $('#appContent').innerHTML = `${pageHeader('Accommodation','My room','Room amenities, roommates and guardian contact.', `<button class="btn-brand" data-action="raise-complaint">${icon('wrench',17)} Report an issue</button>`)}
-  <div class="grid gap-5 lg:grid-cols-[1.25fr_.75fr]"><div class="card overflow-hidden"><div class="relative bg-gradient-to-br from-navy-950 to-navy-800 p-7 text-white"><div class="absolute -right-8 -top-12 text-white/[.05]">${icon('building',190)}</div><div class="flex flex-wrap items-center gap-2"><span class="badge bg-white/10 text-brand-500">${esc(room.block)}</span>${room.gender ? `<span class="badge bg-white/10 text-white">${esc(room.gender)} wing</span>` : ''}</div><h3 class="mt-4 text-4xl font-black">${esc(room.number)}</h3><p class="mt-2 text-sm text-slate-300">Floor ${room.floor} · ${esc(room.type)} · ${room.capacity} beds</p></div><div class="p-6"><h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Room amenities</h4><div class="mt-4 grid gap-3 sm:grid-cols-2">${room.amenities.map((a)=>`<div class="flex items-center gap-3 rounded-xl bg-slate-50 p-3 text-sm font-bold text-slate-700"><span class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-700">${icon('check',15)}</span>${esc(a)}</div>`).join('')}</div></div></div>
-  <div class="min-w-0 space-y-5"><div class="card p-5"><h3 class="section-title">Roommates</h3><p class="mt-1 text-xs text-slate-500">${room.occupiedBeds} resident${room.occupiedBeds===1?'':'s'} in this room</p><div class="mt-4 space-y-3">${room.occupants.map((o)=>`<div class="flex items-center gap-3 rounded-xl border border-slate-100 p-3"><div class="avatar avatar-sm">${initials(o.name)}</div><div class="min-w-0"><p class="truncate text-xs font-bold text-navy-900">${esc(o.name)} ${String(o._id)===String(state.user._id)?'<span class="text-brand-700">(You)</span>':''}</p><p class="mt-0.5 text-[10px] text-slate-400">${esc(o.course||'Student')} · ${esc(o.studentId||'')}</p></div></div>`).join('')}</div></div><div class="card p-5"><h3 class="section-title">Need help?</h3><p class="mt-2 text-xs leading-5 text-slate-500">Raise a complaint for electrical, plumbing, internet, furniture or housekeeping issues.</p><button class="btn-secondary mt-4 w-full" data-action="raise-complaint">${icon('wrench',16)} Raise complaint</button></div></div></div>`;
+  if (!room) { $('#appContent').innerHTML = pageHeader('Accommodation', 'My room', 'Room and roommate information.') + `<div class="card">${emptyState('bed', 'No room allocated', 'Please contact your warden if you believe this is a mistake.')}</div>`; return; }
+  $('#appContent').innerHTML = `${pageHeader('Accommodation', 'My room', 'Room amenities, roommates and guardian contact.', `<button class="btn-brand" data-action="raise-complaint">${icon('wrench', 17)} Report an issue</button>`)}
+  <div class="grid gap-5 lg:grid-cols-[1.25fr_.75fr]"><div class="card overflow-hidden"><div class="relative bg-gradient-to-br from-navy-950 to-navy-800 p-7 text-white"><div class="absolute -right-8 -top-12 text-white/[.05]">${icon('building', 190)}</div><div class="flex flex-wrap items-center gap-2"><span class="badge bg-white/10 text-brand-500">${esc(room.block)}</span>${room.gender ? `<span class="badge bg-white/10 text-white">${esc(room.gender)} wing</span>` : ''}</div><h3 class="mt-4 text-4xl font-black">${esc(room.number)}</h3><p class="mt-2 text-sm text-slate-300">Floor ${room.floor} · ${esc(room.type)} · ${room.capacity} beds</p></div><div class="p-6"><h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Room amenities</h4><div class="mt-4 grid gap-3 sm:grid-cols-2">${room.amenities.map((a) => `<div class="flex items-center gap-3 rounded-xl bg-slate-50 p-3 text-sm font-bold text-slate-700"><span class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-700">${icon('check', 15)}</span>${esc(a)}</div>`).join('')}</div></div></div>
+  <div class="min-w-0 space-y-5"><div class="card p-5"><h3 class="section-title">Roommates</h3><p class="mt-1 text-xs text-slate-500">${room.occupiedBeds} resident${room.occupiedBeds === 1 ? '' : 's'} in this room</p><div class="mt-4 space-y-3">${room.occupants.map((o) => `<div class="flex items-center gap-3 rounded-xl border border-slate-100 p-3"><div class="avatar avatar-sm">${initials(o.name)}</div><div class="min-w-0"><p class="truncate text-xs font-bold text-navy-900">${esc(o.name)} ${String(o._id) === String(state.user._id) ? '<span class="text-brand-700">(You)</span>' : ''}</p><p class="mt-0.5 text-[10px] text-slate-400">${esc(o.course || 'Student')} · ${esc(o.studentId || '')}</p></div></div>`).join('')}</div></div><div class="card p-5"><h3 class="section-title">Need help?</h3><p class="mt-2 text-xs leading-5 text-slate-500">Raise a complaint for electrical, plumbing, internet, furniture or housekeeping issues.</p><button class="btn-secondary mt-4 w-full" data-action="raise-complaint">${icon('wrench', 16)} Raise complaint</button></div></div></div>`;
 }
 
 function filterStudentsList(allStudents) {
@@ -606,17 +622,17 @@ function renderStudentsResultsHtml(students) {
   return students.length ? `
     <div class="space-y-3 md:hidden">${students.map(studentMobileCard).join('')}</div>
     <div class="card hidden overflow-hidden md:block"><div class="table-wrap"><table class="data-table"><thead><tr><th class="table-cell">Student</th><th class="table-cell">Gender / Program</th><th class="table-cell">Course</th><th class="table-cell">Room</th><th class="table-cell">Contact</th><th class="table-cell">Status</th><th class="table-cell text-right">Actions</th></tr></thead><tbody>${students.map(studentRow).join('')}</tbody></table></div></div>
-  ` : `<div class="card overflow-hidden">${emptyState('users','No students found','Try changing your search or add a new student.')}</div>`;
+  ` : `<div class="card overflow-hidden">${emptyState('users', 'No students found', 'Try changing your search or add a new student.')}</div>`;
 }
 
 async function renderStudents(skipFetch = false) {
   if (!skipFetch) state.data.students = (await api('/api/students')).students;
   const status = state.filters.status || 'All'; const gender = state.filters.gender || 'All'; const program = state.filters.program || 'All';
   const students = filterStudentsList(state.data.students);
-  $('#appContent').innerHTML = `${pageHeader('Residents','Student directory','Manage profiles, guardians, account access and room allocation.', `<button class="btn-secondary" data-action="download-report" data-type="students">${icon('download',17)} Excel</button><button class="btn-brand" data-action="add-student">${icon('plus',17)} Add student</button>`)}
-  <div class="card mb-5 flex flex-col gap-3 p-3.5"><div class="input-wrap w-full min-w-0"><span>${icon('search',17)}</span><input id="tableSearch" class="input pl-11" value="${esc(state.filters.search||'')}" placeholder="Search by name, ID, department/course, room no (e.g. A-101), or UG/PG…"></div><div class="flex flex-wrap items-center gap-2">${['All','UG','PG'].map(p=>`<button class="filter-pill ${program===p?'active':''}" data-filter-program="${p}">${p}</button>`).join('')}<span class="hidden h-6 w-px self-center bg-slate-200 sm:block"></span>${['All','Male','Female'].map(g=>`<button class="filter-pill ${gender===g?'active':''}" data-filter-gender="${g}">${g}</button>`).join('')}<span class="hidden h-6 w-px self-center bg-slate-200 sm:block"></span>${['All','Active','Inactive'].map(x=>`<button class="filter-pill ${status===x?'active':''}" data-filter-status="${x}">${x}${x==='All'?` (${state.data.students.length})`:''}</button>`).join('')}</div></div>
+  $('#appContent').innerHTML = `${pageHeader('Residents', 'Student directory', 'Manage profiles, guardians, account access and room allocation.', `<button class="btn-secondary" data-action="download-report" data-type="students">${icon('download', 17)} Excel</button><button class="btn-brand" data-action="add-student">${icon('plus', 17)} Add student</button>`)}
+  <div class="card mb-5 flex flex-col gap-3 p-3.5"><div class="input-wrap w-full min-w-0"><span>${icon('search', 17)}</span><input id="tableSearch" class="input pl-11" value="${esc(state.filters.search || '')}" placeholder="Search by name, ID, department/course, room no (e.g. A-101), or UG/PG…"></div><div class="flex flex-wrap items-center gap-2">${['All', 'UG', 'PG'].map(p => `<button class="filter-pill ${program === p ? 'active' : ''}" data-filter-program="${p}">${p}</button>`).join('')}<span class="hidden h-6 w-px self-center bg-slate-200 sm:block"></span>${['All', 'Male', 'Female'].map(g => `<button class="filter-pill ${gender === g ? 'active' : ''}" data-filter-gender="${g}">${g}</button>`).join('')}<span class="hidden h-6 w-px self-center bg-slate-200 sm:block"></span>${['All', 'Active', 'Inactive'].map(x => `<button class="filter-pill ${status === x ? 'active' : ''}" data-filter-status="${x}">${x}${x === 'All' ? ` (${state.data.students.length})` : ''}</button>`).join('')}</div></div>
   <div id="studentsResults">${renderStudentsResultsHtml(students)}</div>`;
-  $('#tableSearch')?.addEventListener('input',(e)=>{
+  $('#tableSearch')?.addEventListener('input', (e) => {
     state.filters.search = e.target.value;
     const box = $('#studentsResults');
     if (box) box.innerHTML = renderStudentsResultsHtml(filterStudentsList(state.data.students || []));
@@ -633,39 +649,39 @@ function studentMobileCard(s) {
           <p class="truncate text-[11px] text-slate-400">${esc(s.studentId)} · ${esc(s.email)}</p>
         </div>
       </div>
-      ${statusBadge(s.active?'Active':'Inactive')}
+      ${statusBadge(s.active ? 'Active' : 'Inactive')}
     </div>
     <div class="mt-3 flex flex-wrap items-center gap-1.5">${genderBadge(s.gender)}${programBadge(s.programLevel)}${s.room ? `<span class="badge bg-slate-100 text-navy-900">Room ${esc(s.room.number)}</span>` : '<span class="badge bg-amber-50 text-amber-700">Unallocated</span>'}</div>
     <div class="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-xs">
-      <div class="min-w-0"><span class="text-[10px] text-slate-400">Course</span><p class="truncate font-semibold text-navy-900">${esc(s.course||'—')}</p><p class="text-[10px] text-slate-400">${esc(s.year||'')}</p></div>
-      <div class="min-w-0"><span class="text-[10px] text-slate-400">Phone</span><p class="truncate font-semibold text-navy-900">${esc(s.phone||'—')}</p><p class="truncate text-[10px] text-slate-400">${esc(s.guardianName||'—')}</p></div>
+      <div class="min-w-0"><span class="text-[10px] text-slate-400">Course</span><p class="truncate font-semibold text-navy-900">${esc(s.course || '—')}</p><p class="text-[10px] text-slate-400">${esc(s.year || '')}</p></div>
+      <div class="min-w-0"><span class="text-[10px] text-slate-400">Phone</span><p class="truncate font-semibold text-navy-900">${esc(s.phone || '—')}</p><p class="truncate text-[10px] text-slate-400">${esc(s.guardianName || '—')}</p></div>
     </div>
     <div class="mt-3 flex items-center justify-end gap-1.5 border-t border-slate-100 pt-2.5">
-      <button class="action-btn" data-action="view-student" data-id="${s._id}" title="View" aria-label="View student">${icon('eye',18)}</button>
-      <button class="action-btn" data-action="edit-student" data-id="${s._id}" title="Edit" aria-label="Edit student">${icon('edit',18)}</button>
-      <button class="action-btn ${s.active?'danger':''}" data-action="toggle-student" data-id="${s._id}" title="${s.active?'Deactivate':'Activate'}" aria-label="${s.active?'Deactivate':'Activate'} student">${icon(s.active?'lock':'check',18)}</button>
+      <button class="action-btn" data-action="view-student" data-id="${s._id}" title="View" aria-label="View student">${icon('eye', 18)}</button>
+      <button class="action-btn" data-action="edit-student" data-id="${s._id}" title="Edit" aria-label="Edit student">${icon('edit', 18)}</button>
+      <button class="action-btn ${s.active ? 'danger' : ''}" data-action="toggle-student" data-id="${s._id}" title="${s.active ? 'Deactivate' : 'Activate'}" aria-label="${s.active ? 'Deactivate' : 'Activate'} student">${icon(s.active ? 'lock' : 'check', 18)}</button>
     </div>
   </div>`;
 }
 
 function studentRow(s) {
-  return `<tr><td class="table-cell"><div class="flex items-center gap-3"><div class="avatar avatar-sm">${initials(s.name)}</div><div><p class="font-bold text-navy-900">${esc(s.name)}</p><p class="mt-0.5 text-[10px] text-slate-400">${esc(s.studentId)} · ${esc(s.email)}</p></div></div></td><td class="table-cell"><div class="flex flex-wrap gap-1.5">${genderBadge(s.gender) || '<span class="text-xs text-slate-400">—</span>'}${programBadge(s.programLevel)}</div></td><td class="table-cell"><p class="font-semibold text-slate-700">${esc(s.course||'—')}</p><p class="text-[10px] text-slate-400">${esc(s.year||'')}</p></td><td class="table-cell">${s.room?`<span class="font-bold text-navy-900">${esc(s.room.number)}</span><p class="text-[10px] text-slate-400">${esc(s.room.block)}</p>`:'<span class="text-xs text-amber-600">Not allocated</span>'}</td><td class="table-cell"><p class="text-xs">${esc(s.phone||'—')}</p><p class="mt-0.5 text-[10px] text-slate-400">Guardian: ${esc(s.guardianName||'—')}</p></td><td class="table-cell">${statusBadge(s.active?'Active':'Inactive')}</td><td class="table-cell"><div class="flex justify-end"><button class="action-btn" data-action="view-student" data-id="${s._id}" title="View">${icon('eye',17)}</button><button class="action-btn" data-action="edit-student" data-id="${s._id}" title="Edit">${icon('edit',17)}</button><button class="action-btn ${s.active?'danger':''}" data-action="toggle-student" data-id="${s._id}" title="${s.active?'Deactivate':'Activate'}">${icon(s.active?'lock':'check',17)}</button></div></td></tr>`;
+  return `<tr><td class="table-cell"><div class="flex items-center gap-3"><div class="avatar avatar-sm">${initials(s.name)}</div><div><p class="font-bold text-navy-900">${esc(s.name)}</p><p class="mt-0.5 text-[10px] text-slate-400">${esc(s.studentId)} · ${esc(s.email)}</p></div></div></td><td class="table-cell"><div class="flex flex-wrap gap-1.5">${genderBadge(s.gender) || '<span class="text-xs text-slate-400">—</span>'}${programBadge(s.programLevel)}</div></td><td class="table-cell"><p class="font-semibold text-slate-700">${esc(s.course || '—')}</p><p class="text-[10px] text-slate-400">${esc(s.year || '')}</p></td><td class="table-cell">${s.room ? `<span class="font-bold text-navy-900">${esc(s.room.number)}</span><p class="text-[10px] text-slate-400">${esc(s.room.block)}</p>` : '<span class="text-xs text-amber-600">Not allocated</span>'}</td><td class="table-cell"><p class="text-xs">${esc(s.phone || '—')}</p><p class="mt-0.5 text-[10px] text-slate-400">Guardian: ${esc(s.guardianName || '—')}</p></td><td class="table-cell">${statusBadge(s.active ? 'Active' : 'Inactive')}</td><td class="table-cell"><div class="flex justify-end"><button class="action-btn" data-action="view-student" data-id="${s._id}" title="View">${icon('eye', 17)}</button><button class="action-btn" data-action="edit-student" data-id="${s._id}" title="Edit">${icon('edit', 17)}</button><button class="action-btn ${s.active ? 'danger' : ''}" data-action="toggle-student" data-id="${s._id}" title="${s.active ? 'Deactivate' : 'Activate'}">${icon(s.active ? 'lock' : 'check', 17)}</button></div></td></tr>`;
 }
 
 async function renderLeaves(skipFetch = false) {
   if (!skipFetch) state.data.leaves = (await api('/api/leaves')).leaves;
   const status = state.filters.status || 'All';
-  const items = state.data.leaves.filter((x)=>status==='All'||x.status===status);
-  const actions = state.user.role==='student'?`<button class="btn-brand" data-action="request-leave">${icon('plus',17)} New request</button>`:`<button class="btn-secondary" data-action="download-report" data-type="leaves">${icon('download',17)} Export Excel</button>`;
-  $('#appContent').innerHTML = `${pageHeader('Attendance','Leave requests',state.user.role==='warden'?'Review and decide student leave applications.':'Plan time away and track your approvals.',actions)}
-  <div class="mb-5 flex flex-wrap gap-2">${['All','Pending','Approved','Rejected'].map((x)=>`<button class="filter-pill ${status===x?'active':''}" data-filter-status="${x}">${x} <span class="rounded-full bg-white/80 px-1.5">${state.data.leaves.filter(i=>x==='All'||i.status===x).length}</span></button>`).join('')}</div>
-  <div class="space-y-3">${items.length?items.map(leaveCard).join(''):`<div class="card">${emptyState('calendar','No leave requests',state.user.role==='student'?'Submit a request whenever you need to travel away from campus.':'There are no requests in this category.',state.user.role==='student'?`<button class="btn-brand mt-4" data-action="request-leave">${icon('plus',16)} Request leave</button>`:'')}</div>`}</div>`;
+  const items = state.data.leaves.filter((x) => status === 'All' || x.status === status);
+  const actions = state.user.role === 'student' ? `<button class="btn-brand" data-action="request-leave">${icon('plus', 17)} New request</button>` : `<button class="btn-secondary" data-action="download-report" data-type="leaves">${icon('download', 17)} Export Excel</button>`;
+  $('#appContent').innerHTML = `${pageHeader('Attendance', 'Leave requests', state.user.role === 'warden' ? 'Review and decide student leave applications.' : 'Plan time away and track your approvals.', actions)}
+  <div class="mb-5 flex flex-wrap gap-2">${['All', 'Pending', 'Approved', 'Rejected'].map((x) => `<button class="filter-pill ${status === x ? 'active' : ''}" data-filter-status="${x}">${x} <span class="rounded-full bg-white/80 px-1.5">${state.data.leaves.filter(i => x === 'All' || i.status === x).length}</span></button>`).join('')}</div>
+  <div class="space-y-3">${items.length ? items.map(leaveCard).join('') : `<div class="card">${emptyState('calendar', 'No leave requests', state.user.role === 'student' ? 'Submit a request whenever you need to travel away from campus.' : 'There are no requests in this category.', state.user.role === 'student' ? `<button class="btn-brand mt-4" data-action="request-leave">${icon('plus', 16)} Request leave</button>` : '')}</div>`}</div>`;
 }
 
 function leaveCard(l) {
   const student = l.student || state.user;
-  const days = Math.max(1, Math.round((new Date(l.toDate)-new Date(l.fromDate))/86400000)+1);
-  return `<div class="card p-4 sm:p-5"><div class="flex flex-col gap-4 sm:flex-row sm:items-center"><div class="flex items-center gap-3 sm:block"><div class="flex h-14 w-14 sm:h-16 sm:w-16 flex-none flex-col items-center justify-center rounded-2xl bg-slate-100"><span class="text-[9px] font-black uppercase text-slate-400">${new Date(l.fromDate).toLocaleString('en',{month:'short'})}</span><b class="text-lg sm:text-xl font-black text-navy-950">${new Date(l.fromDate).getDate()}</b></div><div class="min-w-0 sm:hidden"><h3 class="truncate text-sm font-extrabold text-navy-900">${state.user.role==='warden'?esc(student.name):esc(l.reason)}</h3><div class="mt-1">${statusBadge(l.status)}</div></div></div><div class="min-w-0 flex-1"><div class="hidden sm:flex flex-wrap items-center gap-2"><h3 class="text-sm font-extrabold text-navy-900">${state.user.role==='warden'?esc(student.name):esc(l.reason)}</h3>${statusBadge(l.status)}</div><p class="mt-1 text-xs text-slate-500">${formatDate(l.fromDate)} → ${formatDate(l.toDate)} · ${days} day${days===1?'':'s'} · ${esc(l.destination)}</p><p class="mt-2 break-words text-xs text-slate-600">${state.user.role==='warden'?esc(l.reason):`Emergency contact: ${esc(l.emergencyContact)}`}</p>${l.wardenNote?`<div class="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500"><b class="text-slate-700">Warden note:</b> ${esc(l.wardenNote)}</div>`:''}</div><div class="flex flex-wrap sm:flex-none gap-2">${state.user.role==='warden'&&l.status==='Pending'?`<button class="btn-secondary flex-1 sm:flex-none" data-action="decide-leave" data-decision="Rejected" data-id="${l._id}">${icon('x',15)} Reject</button><button class="btn-brand flex-1 sm:flex-none" data-action="decide-leave" data-decision="Approved" data-id="${l._id}">${icon('check',15)} Approve</button>`:''}${state.user.role==='student'&&l.status==='Pending'?`<button class="btn-danger w-full sm:w-auto" data-action="cancel-leave" data-id="${l._id}">Cancel</button>`:''}</div></div></div>`;
+  const days = Math.max(1, Math.round((new Date(l.toDate) - new Date(l.fromDate)) / 86400000) + 1);
+  return `<div class="card p-4 sm:p-5"><div class="flex flex-col gap-4 sm:flex-row sm:items-center"><div class="flex items-center gap-3 sm:block"><div class="flex h-14 w-14 sm:h-16 sm:w-16 flex-none flex-col items-center justify-center rounded-2xl bg-slate-100"><span class="text-[9px] font-black uppercase text-slate-400">${new Date(l.fromDate).toLocaleString('en', { month: 'short' })}</span><b class="text-lg sm:text-xl font-black text-navy-950">${new Date(l.fromDate).getDate()}</b></div><div class="min-w-0 sm:hidden"><h3 class="truncate text-sm font-extrabold text-navy-900">${state.user.role === 'warden' ? esc(student.name) : esc(l.reason)}</h3><div class="mt-1">${statusBadge(l.status)}</div></div></div><div class="min-w-0 flex-1"><div class="hidden sm:flex flex-wrap items-center gap-2"><h3 class="text-sm font-extrabold text-navy-900">${state.user.role === 'warden' ? esc(student.name) : esc(l.reason)}</h3>${statusBadge(l.status)}</div><p class="mt-1 text-xs text-slate-500">${formatDate(l.fromDate)} → ${formatDate(l.toDate)} · ${days} day${days === 1 ? '' : 's'} · ${esc(l.destination)}</p><p class="mt-2 break-words text-xs text-slate-600">${state.user.role === 'warden' ? esc(l.reason) : `Emergency contact: ${esc(l.emergencyContact)}`}</p>${l.wardenNote ? `<div class="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500"><b class="text-slate-700">Warden note:</b> ${esc(l.wardenNote)}</div>` : ''}</div><div class="flex flex-wrap sm:flex-none gap-2">${state.user.role === 'warden' && l.status === 'Pending' ? `<button class="btn-secondary flex-1 sm:flex-none" data-action="decide-leave" data-decision="Rejected" data-id="${l._id}">${icon('x', 15)} Reject</button><button class="btn-brand flex-1 sm:flex-none" data-action="decide-leave" data-decision="Approved" data-id="${l._id}">${icon('check', 15)} Approve</button>` : ''}${state.user.role === 'student' && l.status === 'Pending' ? `<button class="btn-danger w-full sm:w-auto" data-action="cancel-leave" data-id="${l._id}">Cancel</button>` : ''}</div></div></div>`;
 }
 
 function feeTotals(list) {
@@ -680,9 +696,9 @@ function feeTotals(list) {
   return { paid, pending, overdue, total: paid + pending + overdue };
 }
 
-function renderFeesResultsHtml(items, students, allFees, status, search) {
+function renderFeesResultsHtml(items, students, _allFees, status, search) {
   const shownTotals = feeTotals(items);
-  const studentSummaryHtml = state.user.role === 'warden' ? renderWardenStudentFeeSummary(students, allFees, status, search) : '';
+  const studentSummaryHtml = state.user.role === 'warden' ? renderWardenStudentFeeSummary(students, items, status, search) : '';
   const colSpanBeforeAmount = state.user.role === 'warden' ? 3 : 2;
   const sectionBar = `<div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-3 text-xs sm:px-5">
     <span class="font-extrabold text-navy-900">${status === 'All' ? 'All fee records' : `${esc(status)} fee records`} (${items.length})</span>
@@ -698,54 +714,60 @@ function renderFeesResultsHtml(items, students, allFees, status, search) {
       <div class="card overflow-hidden">${sectionBar}</div>
       ${items.map(feeMobileCard).join('')}
     </div>
-    <div class="card hidden overflow-hidden md:block">${sectionBar}<div class="table-wrap"><table class="data-table"><thead><tr>${state.user.role==='warden'?'<th class="table-cell">Student</th>':''}<th class="table-cell">Description</th><th class="table-cell">Due date</th><th class="table-cell">Amount</th><th class="table-cell">Status</th><th class="table-cell text-right">Action</th></tr></thead><tbody>${items.map(feeRow).join('')}</tbody><tfoot><tr class="border-t border-slate-200 bg-slate-50 font-extrabold text-navy-950"><td class="table-cell" colspan="${colSpanBeforeAmount}">Section total (${items.length} record${items.length===1?'':'s'})</td><td class="table-cell">${money(shownTotals.total)}</td><td class="table-cell text-xs font-semibold text-slate-600" colspan="2">Paid ${money(shownTotals.paid)} · Pending ${money(shownTotals.pending)} · Overdue ${money(shownTotals.overdue)}</td></tr></tfoot></table></div></div>
-  ` : `<div class="card overflow-hidden">${sectionBar}${emptyState('wallet','No fee records','No transactions match this filter.')}</div>`}
+    <div class="card hidden overflow-hidden md:block">${sectionBar}<div class="table-wrap"><table class="data-table"><thead><tr>${state.user.role === 'warden' ? '<th class="table-cell">Student</th>' : ''}<th class="table-cell">Description</th><th class="table-cell">Due date</th><th class="table-cell">Amount</th><th class="table-cell">Status</th><th class="table-cell text-right">Action</th></tr></thead><tbody>${items.map(feeRow).join('')}</tbody><tfoot><tr class="border-t border-slate-200 bg-slate-50 font-extrabold text-navy-950"><td class="table-cell" colspan="${colSpanBeforeAmount}">Section total (${items.length} record${items.length === 1 ? '' : 's'})</td><td class="table-cell">${money(shownTotals.total)}</td><td class="table-cell text-xs font-semibold text-slate-600" colspan="2">Paid ${money(shownTotals.paid)} · Pending ${money(shownTotals.pending)} · Overdue ${money(shownTotals.overdue)}</td></tr></tfoot></table></div></div>
+  ` : `<div class="card overflow-hidden">${sectionBar}${emptyState('wallet', 'No fee records', 'No transactions match this filter.')}</div>`}
   ${studentSummaryHtml}`;
 }
 
 function filterFeesList(allFees) {
-  const status=state.filters.status||'All';
-  const search=normalizeQuery(state.filters.search||'');
+  const status = state.filters.status || 'All';
+  const search = normalizeQuery(state.filters.search || '');
   const isStatusQuery = ['pending', 'paid', 'overdue'].includes(search);
-  const statusMatches=allFees.filter((x)=>status==='All'||x.status===status);
-  return statusMatches.filter((x)=>!search||(isStatusQuery
-    ? (x.status||'').toLowerCase() === search
-    : matchesText(`${x.student?.name||''} ${x.student?.studentId||''} ${x.title} ${x.transactionId||''} ${x.status||''}`, search)));
+  const statusMatches = allFees.filter((x) => status === 'All' || x.status === status);
+  return statusMatches.filter((x) => !search || (isStatusQuery
+    ? (x.status || '').toLowerCase() === search
+    : matchesText(`${x.student?.name || ''} ${x.student?.studentId || ''} ${x.title} ${x.transactionId || ''} ${x.status || ''}`, search)));
 }
 
 async function renderFees(skipFetch = false) {
   if (!skipFetch) {
-    state.data.fees = (await api('/api/fees')).fees;
-    if (state.user.role==='warden') state.data.students=(await api('/api/students')).students;
+    if (state.user.role === 'warden') {
+      const [feeData, studentData] = await Promise.all([api('/api/fees'), api('/api/students')]);
+      state.data.fees = feeData.fees;
+      state.data.students = studentData.students;
+    } else {
+      state.data.fees = (await api('/api/fees')).fees;
+    }
   }
-  const status=state.filters.status||'All';
-  const search=normalizeQuery(state.filters.search||'');
-  const items=filterFeesList(state.data.fees);
-  const totals=feeTotals(state.data.fees);
-  const pct=(part)=>totals.total?Math.round((part/totals.total)*100):0;
-  const paidCount=state.data.fees.filter(x=>x.status==='Paid').length;
-  const pendingCount=state.data.fees.filter(x=>x.status==='Pending').length;
-  const overdueCount=state.data.fees.filter(x=>x.status==='Overdue').length;
-  const actions=state.user.role==='warden'?`<button class="btn-secondary" data-action="download-report" data-type="fees">${icon('download',17)} Excel</button><button class="btn-brand" data-action="assign-fee">${icon('plus',17)} Assign fee</button>`:'';
-  $('#appContent').innerHTML=`${pageHeader('Finance','Fees & payments',state.user.role==='warden'?'Track total, paid, pending and overdue hostel charges.':'Review total amount split across paid, pending and overdue charges.',actions)}
+  const status = state.filters.status || 'All';
+  const search = normalizeQuery(state.filters.search || '');
+  const items = filterFeesList(state.data.fees);
+  const totals = feeTotals(state.data.fees);
+  const pct = (part) => totals.total ? Math.round((part / totals.total) * 100) : 0;
+  const paidCount = state.data.fees.filter(x => x.status === 'Paid').length;
+  const pendingCount = state.data.fees.filter(x => x.status === 'Pending').length;
+  const overdueCount = state.data.fees.filter(x => x.status === 'Overdue').length;
+  const actions = state.user.role === 'warden' ? `<button class="btn-secondary" data-action="download-report" data-type="fees">${icon('download', 17)} Excel</button><button class="btn-brand" data-action="assign-fee">${icon('plus', 17)} Assign fee</button>` : '';
+  $('#appContent').innerHTML = `${pageHeader('Finance', 'Fees & payments', state.user.role === 'warden' ? 'Track total, paid, pending and overdue hostel charges.' : 'Review total amount split across paid, pending and overdue charges.', actions)}
   <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-    <button type="button" class="card p-4 text-left transition hover:border-slate-300 ${status==='All'?'ring-2 ring-brand-500/30':''}" data-filter-status="All"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total amount</p><p class="mt-1 text-xl font-black text-navy-950 sm:text-2xl">${money(totals.total)}</p><p class="mt-0.5 text-[11px] text-slate-500">${state.data.fees.length} records · Paid + Pending + Overdue</p></button>
-    <button type="button" class="card p-4 text-left transition hover:border-emerald-300 ${status==='Paid'?'ring-2 ring-emerald-500/30':''}" data-filter-status="Paid"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Paid amount</p><p class="mt-1 text-xl font-black text-emerald-700 sm:text-2xl">${money(totals.paid)}</p><p class="mt-0.5 text-[11px] text-slate-500">${paidCount} paid · ${pct(totals.paid)}% of total</p></button>
-    <button type="button" class="card p-4 text-left transition hover:border-amber-300 ${status==='Pending'?'ring-2 ring-amber-500/30':''}" data-filter-status="Pending"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pending amount</p><p class="mt-1 text-xl font-black text-amber-700 sm:text-2xl">${money(totals.pending)}</p><p class="mt-0.5 text-[11px] text-slate-500">${pendingCount} pending · ${pct(totals.pending)}% of total</p></button>
-    <button type="button" class="card p-4 text-left transition hover:border-red-300 ${status==='Overdue'?'ring-2 ring-red-500/30':''}" data-filter-status="Overdue"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Overdue amount</p><p class="mt-1 text-xl font-black text-red-700 sm:text-2xl">${money(totals.overdue)}</p><p class="mt-0.5 text-[11px] text-slate-500">${overdueCount} overdue · ${pct(totals.overdue)}% of total</p></button>
+    <button type="button" class="card p-4 text-left transition hover:border-slate-300 ${status === 'All' ? 'ring-2 ring-brand-500/30' : ''}" data-filter-status="All"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total amount</p><p class="mt-1 text-xl font-black text-navy-950 sm:text-2xl">${money(totals.total)}</p><p class="mt-0.5 text-[11px] text-slate-500">${state.data.fees.length} records · Paid + Pending + Overdue</p></button>
+    <button type="button" class="card p-4 text-left transition hover:border-emerald-300 ${status === 'Paid' ? 'ring-2 ring-emerald-500/30' : ''}" data-filter-status="Paid"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Paid amount</p><p class="mt-1 text-xl font-black text-emerald-700 sm:text-2xl">${money(totals.paid)}</p><p class="mt-0.5 text-[11px] text-slate-500">${paidCount} paid · ${pct(totals.paid)}% of total</p></button>
+    <button type="button" class="card p-4 text-left transition hover:border-amber-300 ${status === 'Pending' ? 'ring-2 ring-amber-500/30' : ''}" data-filter-status="Pending"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pending amount</p><p class="mt-1 text-xl font-black text-amber-700 sm:text-2xl">${money(totals.pending)}</p><p class="mt-0.5 text-[11px] text-slate-500">${pendingCount} pending · ${pct(totals.pending)}% of total</p></button>
+    <button type="button" class="card p-4 text-left transition hover:border-red-300 ${status === 'Overdue' ? 'ring-2 ring-red-500/30' : ''}" data-filter-status="Overdue"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Overdue amount</p><p class="mt-1 text-xl font-black text-red-700 sm:text-2xl">${money(totals.overdue)}</p><p class="mt-0.5 text-[11px] text-slate-500">${overdueCount} overdue · ${pct(totals.overdue)}% of total</p></button>
   </div>
-  <div class="card mb-5 flex flex-col gap-3 p-3 xl:flex-row xl:items-center"><div class="input-wrap flex-1 min-w-0"><span>${icon('search',17)}</span><input id="tableSearch" class="input pl-11" value="${esc(state.filters.search||'')}" placeholder="${state.user.role==='warden'?'Search student, fee title, or status (Pending, Paid, Overdue)…':'Search fee title, transaction ID, or status (Pending, Paid, Overdue)…'}"></div><div class="flex flex-wrap gap-2">${['All','Pending','Paid','Overdue'].map(x=>`<button class="filter-pill ${status===x?'active':''}" data-filter-status="${x}">${x} (${state.data.fees.filter(i=>x==='All'||i.status===x).length})</button>`).join('')}</div></div>
+  <div class="card mb-5 flex flex-col gap-3 p-3 xl:flex-row xl:items-center"><div class="input-wrap flex-1 min-w-0"><span>${icon('search', 17)}</span><input id="tableSearch" class="input pl-11" value="${esc(state.filters.search || '')}" placeholder="${state.user.role === 'warden' ? 'Search student, fee title, or status (Pending, Paid, Overdue)…' : 'Search fee title, transaction ID, or status (Pending, Paid, Overdue)…'}"></div><div class="flex flex-wrap gap-2">${['All', 'Pending', 'Paid', 'Overdue'].map(x => `<button class="filter-pill ${status === x ? 'active' : ''}" data-filter-status="${x}">${x} (${state.data.fees.filter(i => x === 'All' || i.status === x).length})</button>`).join('')}</div></div>
   <div id="feesResults">${renderFeesResultsHtml(items, state.data.students || [], state.data.fees, status, search)}</div>`;
-  $('#tableSearch')?.addEventListener('input',(e)=>{
-    state.filters.search=e.target.value;
-    const box=$('#feesResults');
-    if(box) box.innerHTML=renderFeesResultsHtml(filterFeesList(state.data.fees), state.data.students || [], state.data.fees, state.filters.status||'All', normalizeQuery(state.filters.search||''));
+  $('#tableSearch')?.addEventListener('input', (e) => {
+    state.filters.search = e.target.value;
+    const box = $('#feesResults');
+    if (box) box.innerHTML = renderFeesResultsHtml(filterFeesList(state.data.fees), state.data.students || [], state.data.fees, state.filters.status || 'All', normalizeQuery(state.filters.search || ''));
   });
 }
 
-function renderWardenStudentFeeSummary(students, fees, status, search) {
+function renderWardenStudentFeeSummary(students, filteredFees, status, search) {
+  const isStatusQuery = ['pending', 'paid', 'overdue'].includes(search);
   const byStudent = new Map();
-  fees.forEach((f) => {
+  filteredFees.forEach((f) => {
     const sid = String(f.studentId || f.student?._id || '');
     if (!sid) return;
     if (!byStudent.has(sid)) byStudent.set(sid, []);
@@ -759,12 +781,9 @@ function renderWardenStudentFeeSummary(students, fees, status, search) {
     const standing = !list.length ? 'No Fees' : hasOverdue ? 'Overdue' : hasPending ? 'Pending' : 'Paid';
     return { student: s, fees: list, totalAmt: t.total, paidAmt: t.paid, pendingAmt: t.pending, overdueAmt: t.overdue, standing };
   }).filter((row) => {
-    const isStatusQuery = ['pending', 'paid', 'overdue'].includes(search);
-    const matchesSearch = !search || (isStatusQuery
-      ? row.fees.some((f) => (f.status || '').toLowerCase() === search) || row.standing.toLowerCase() === search
-      : matchesText(`${row.student.name} ${row.student.studentId} ${row.student.course || ''} ${row.standing}`, search));
-    const matchesStatus = status === 'All' || row.fees.some((f) => f.status === status);
-    return matchesSearch && matchesStatus;
+    if (status !== 'All' || isStatusQuery) return row.fees.length > 0;
+    if (!search) return true;
+    return row.fees.length > 0 || matchesText(`${row.student.name} ${row.student.studentId} ${row.student.course || ''} ${row.standing}`, search);
   });
 
   const sumTotal = rows.reduce((sum, r) => sum + r.totalAmt, 0);
@@ -774,7 +793,7 @@ function renderWardenStudentFeeSummary(students, fees, status, search) {
 
   return `<div class="card mt-5 overflow-hidden">
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 p-4 sm:p-5">
-      <div class="min-w-0"><h3 class="section-title">Students fee directory</h3><p class="mt-0.5 text-xs text-slate-500">Showing ${rows.length} student${rows.length===1?'':'s'}${status==='All'?'':` with ${status.toLowerCase()} fees`} · Total = Paid + Pending + Overdue</p></div>
+      <div class="min-w-0"><h3 class="section-title">Students fee directory</h3><p class="mt-0.5 text-xs text-slate-500">Showing ${rows.length} student${rows.length === 1 ? '' : 's'}${status === 'All' ? '' : ` with ${status.toLowerCase()} fees`} · Total = Paid + Pending + Overdue</p></div>
       <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
         <span class="badge bg-slate-100 text-navy-950">Total: ${money(sumTotal)}</span>
         <span class="badge bg-emerald-50 text-emerald-700">Paid: ${money(sumPaid)}</span>
@@ -785,7 +804,7 @@ function renderWardenStudentFeeSummary(students, fees, status, search) {
     ${rows.length ? `
       <div class="divide-y divide-slate-100 md:hidden">${rows.map((r) => `<div class="p-4">
         <div class="flex items-start justify-between gap-2">
-          <div class="flex min-w-0 items-center gap-3"><div class="avatar avatar-sm">${initials(r.student.name)}</div><div class="min-w-0"><p class="truncate font-bold text-navy-900">${esc(r.student.name)}</p><p class="truncate text-[10px] text-slate-400">${esc(r.student.studentId)} · ${esc(r.student.programLevel||'UG')} · ${esc(r.student.gender||'')}</p></div></div>
+          <div class="flex min-w-0 items-center gap-3"><div class="avatar avatar-sm">${initials(r.student.name)}</div><div class="min-w-0"><p class="truncate font-bold text-navy-900">${esc(r.student.name)}</p><p class="truncate text-[10px] text-slate-400">${esc(r.student.studentId)} · ${esc(r.student.programLevel || 'UG')} · ${esc(r.student.gender || '')}</p></div></div>
           ${statusBadge(r.standing)}
         </div>
         <div class="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-2.5 text-xs">
@@ -794,38 +813,38 @@ function renderWardenStudentFeeSummary(students, fees, status, search) {
           <div><span class="text-[10px] text-slate-400">Pending</span><b class="block text-amber-700">${money(r.pendingAmt)}</b></div>
           <div><span class="text-[10px] text-slate-400">Overdue</span><b class="block text-red-700">${money(r.overdueAmt)}</b></div>
         </div>
-        <div class="mt-3"><button class="btn-secondary w-full" data-action="assign-fee" data-student="${r.student._id}">${icon('plus',15)} Assign fee</button></div>
+        <div class="mt-3"><button class="btn-secondary w-full" data-action="assign-fee" data-student="${r.student._id}">${icon('plus', 15)} Assign fee</button></div>
       </div>`).join('')}</div>
       <div class="hidden md:block"><div class="table-wrap"><table class="data-table"><thead><tr><th class="table-cell">Student</th><th class="table-cell">Program / Gender</th><th class="table-cell">Total</th><th class="table-cell">Paid</th><th class="table-cell">Pending</th><th class="table-cell">Overdue</th><th class="table-cell">Standing</th><th class="table-cell text-right">Action</th></tr></thead><tbody>${rows.map((r) => `<tr>
-        <td class="table-cell"><div class="flex items-center gap-3"><div class="avatar avatar-sm">${initials(r.student.name)}</div><div><p class="font-bold text-navy-900">${esc(r.student.name)}</p><p class="text-[10px] text-slate-400">${esc(r.student.studentId)} · ${esc(r.student.room?.number||'Unallocated')}</p></div></div></td>
+        <td class="table-cell"><div class="flex items-center gap-3"><div class="avatar avatar-sm">${initials(r.student.name)}</div><div><p class="font-bold text-navy-900">${esc(r.student.name)}</p><p class="text-[10px] text-slate-400">${esc(r.student.studentId)} · ${esc(r.student.room?.number || 'Unallocated')}</p></div></div></td>
         <td class="table-cell"><div class="flex flex-wrap gap-1.5">${programBadge(r.student.programLevel)}${genderBadge(r.student.gender)}</div></td>
         <td class="table-cell"><b class="text-navy-950">${money(r.totalAmt)}</b></td>
         <td class="table-cell"><b class="text-emerald-700">${money(r.paidAmt)}</b></td>
-        <td class="table-cell"><b class="${r.pendingAmt?'text-amber-700':'text-slate-400'}">${money(r.pendingAmt)}</b></td>
-        <td class="table-cell"><b class="${r.overdueAmt?'text-red-700':'text-slate-400'}">${money(r.overdueAmt)}</b></td>
+        <td class="table-cell"><b class="${r.pendingAmt ? 'text-amber-700' : 'text-slate-400'}">${money(r.pendingAmt)}</b></td>
+        <td class="table-cell"><b class="${r.overdueAmt ? 'text-red-700' : 'text-slate-400'}">${money(r.overdueAmt)}</b></td>
         <td class="table-cell">${statusBadge(r.standing)}</td>
-        <td class="table-cell text-right"><button class="btn-secondary py-1.5" data-action="assign-fee" data-student="${r.student._id}">${icon('plus',15)} Assign fee</button></td>
-      </tr>`).join('')}</tbody><tfoot><tr class="border-t border-slate-200 bg-slate-50 font-extrabold text-navy-950"><td class="table-cell" colspan="2">Section total (${rows.length} student${rows.length===1?'':'s'})</td><td class="table-cell">${money(sumTotal)}</td><td class="table-cell text-emerald-700">${money(sumPaid)}</td><td class="table-cell text-amber-700">${money(sumPending)}</td><td class="table-cell text-red-700">${money(sumOverdue)}</td><td class="table-cell" colspan="2"></td></tr></tfoot></table></div></div>
-    ` : emptyState('users','No students match','Try clearing your search or selecting All.')}
+        <td class="table-cell text-right"><button class="btn-secondary py-1.5" data-action="assign-fee" data-student="${r.student._id}">${icon('plus', 15)} Assign fee</button></td>
+      </tr>`).join('')}</tbody><tfoot><tr class="border-t border-slate-200 bg-slate-50 font-extrabold text-navy-950"><td class="table-cell" colspan="2">Section total (${rows.length} student${rows.length === 1 ? '' : 's'})</td><td class="table-cell">${money(sumTotal)}</td><td class="table-cell text-emerald-700">${money(sumPaid)}</td><td class="table-cell text-amber-700">${money(sumPending)}</td><td class="table-cell text-red-700">${money(sumOverdue)}</td><td class="table-cell" colspan="2"></td></tr></tfoot></table></div></div>
+    ` : emptyState('users', 'No students match', 'Try clearing your search or selecting All.')}
   </div>`;
 }
 
 function feeMobileCard(f) {
-  const actionBtn = state.user.role==='student'&&f.status!=='Paid'
-    ? `<button class="btn-brand w-full" data-action="pay-fee" data-id="${f._id}">${icon('wallet',15)} Pay now</button>`
-    : state.user.role==='student'
-      ? `<button class="btn-secondary w-full" data-action="view-receipt" data-id="${f._id}">${icon('receipt',15)} Receipt</button>`
-      : `<button class="btn-secondary w-full" data-action="update-fee" data-id="${f._id}">${icon('edit',15)} Update status</button>`;
+  const actionBtn = state.user.role === 'student' && f.status !== 'Paid'
+    ? `<button class="btn-brand w-full" data-action="pay-fee" data-id="${f._id}">${icon('wallet', 15)} Pay now</button>`
+    : state.user.role === 'student'
+      ? `<button class="btn-secondary w-full" data-action="view-receipt" data-id="${f._id}">${icon('receipt', 15)} Receipt</button>`
+      : `<button class="btn-secondary w-full" data-action="update-fee" data-id="${f._id}">${icon('edit', 15)} Update status</button>`;
   return `<div class="card p-4">
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">
         <p class="font-bold text-navy-900">${esc(f.title)}</p>
-        ${state.user.role==='warden'?`<p class="mt-0.5 text-xs text-slate-500">${esc(f.student?.name||'Unknown')} · ${esc(f.student?.studentId||'')}</p>`:''}
+        ${state.user.role === 'warden' ? `<p class="mt-0.5 text-xs text-slate-500">${esc(f.student?.name || 'Unknown')} · ${esc(f.student?.studentId || '')}</p>` : ''}
       </div>
       ${statusBadge(f.status)}
     </div>
     <div class="mt-3 flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2.5">
-      <div><span class="text-[10px] text-slate-400">Due ${formatDate(f.dueDate)}</span>${f.transactionId?`<p class="text-[10px] text-slate-400">Txn: ${esc(f.transactionId)}</p>`:''}</div>
+      <div><span class="text-[10px] text-slate-400">Due ${formatDate(f.dueDate)}</span>${f.transactionId ? `<p class="text-[10px] text-slate-400">Txn: ${esc(f.transactionId)}</p>` : ''}</div>
       <b class="text-base font-black text-navy-950">${money(f.amount)}</b>
     </div>
     <div class="mt-3">${actionBtn}</div>
@@ -833,64 +852,72 @@ function feeMobileCard(f) {
 }
 
 function feeRow(f) {
-  return `<tr>${state.user.role==='warden'?`<td class="table-cell"><div class="flex items-center gap-2"><div class="avatar avatar-sm">${initials(f.student?.name)}</div><div><p class="font-bold text-navy-900">${esc(f.student?.name||'Unknown')}</p><p class="text-[10px] text-slate-400">${esc(f.student?.studentId||'')}</p></div></div></td>`:''}<td class="table-cell"><p class="font-bold text-navy-900">${esc(f.title)}</p>${f.transactionId?`<p class="mt-0.5 text-[10px] text-slate-400">Txn: ${esc(f.transactionId)}</p>`:''}</td><td class="table-cell"><p class="text-xs ${f.status==='Overdue'?'font-bold text-red-600':''}">${formatDate(f.dueDate)}</p>${f.paidAt?`<p class="text-[10px] text-slate-400">Paid ${formatDate(f.paidAt)}</p>`:''}</td><td class="table-cell"><b class="text-sm text-navy-950">${money(f.amount)}</b></td><td class="table-cell">${statusBadge(f.status)}</td><td class="table-cell text-right">${state.user.role==='student'&&f.status!=='Paid'?`<button class="btn-brand py-1.5" data-action="pay-fee" data-id="${f._id}">${icon('wallet',15)} Pay now</button>`:state.user.role==='student'?`<button class="btn-secondary py-1.5" data-action="view-receipt" data-id="${f._id}">${icon('receipt',15)} Receipt</button>`:`<button class="action-btn ml-auto" data-action="update-fee" data-id="${f._id}">${icon('edit',17)}</button>`}</td></tr>`;
+  return `<tr>${state.user.role === 'warden' ? `<td class="table-cell"><div class="flex items-center gap-2"><div class="avatar avatar-sm">${initials(f.student?.name)}</div><div><p class="font-bold text-navy-900">${esc(f.student?.name || 'Unknown')}</p><p class="text-[10px] text-slate-400">${esc(f.student?.studentId || '')}</p></div></div></td>` : ''}<td class="table-cell"><p class="font-bold text-navy-900">${esc(f.title)}</p>${f.transactionId ? `<p class="mt-0.5 text-[10px] text-slate-400">Txn: ${esc(f.transactionId)}</p>` : ''}</td><td class="table-cell"><p class="text-xs ${f.status === 'Overdue' ? 'font-bold text-red-600' : ''}">${formatDate(f.dueDate)}</p>${f.paidAt ? `<p class="text-[10px] text-slate-400">Paid ${formatDate(f.paidAt)}</p>` : ''}</td><td class="table-cell"><b class="text-sm text-navy-950">${money(f.amount)}</b></td><td class="table-cell">${statusBadge(f.status)}</td><td class="table-cell text-right">${state.user.role === 'student' && f.status !== 'Paid' ? `<button class="btn-brand py-1.5" data-action="pay-fee" data-id="${f._id}">${icon('wallet', 15)} Pay now</button>` : state.user.role === 'student' ? `<button class="btn-secondary py-1.5" data-action="view-receipt" data-id="${f._id}">${icon('receipt', 15)} Receipt</button>` : `<button class="action-btn ml-auto" data-action="update-fee" data-id="${f._id}">${icon('edit', 17)}</button>`}</td></tr>`;
 }
 
 async function renderComplaints(skipFetch = false) {
-  if (!skipFetch) state.data.complaints=(await api('/api/complaints')).complaints;
-  const status=state.filters.status||'All'; const items=state.data.complaints.filter(x=>status==='All'||x.status===status);
-  const action=state.user.role==='student'?`<button class="btn-brand" data-action="raise-complaint">${icon('plus',17)} Raise complaint</button>`:`<button class="btn-secondary" data-action="download-report" data-type="complaints">${icon('download',17)} Export Excel</button>`;
-  $('#appContent').innerHTML=`${pageHeader('Service desk','Complaints',state.user.role==='warden'?'Resolve resident issues and keep service levels visible.':'Report maintenance issues and follow their progress.',action)}<div class="mb-5 flex flex-wrap gap-2">${['All','Open','In Progress','Resolved'].map(x=>`<button class="filter-pill ${status===x?'active':''}" data-filter-status="${x}">${x} (${state.data.complaints.filter(i=>x==='All'||i.status===x).length})</button>`).join('')}</div><div class="grid gap-4 ${state.user.role==='warden'?'xl:grid-cols-2':''}">${items.length?items.map(complaintCard).join(''):`<div class="card ${state.user.role==='warden'?'xl:col-span-2':''}">${emptyState('wrench','No complaints found','No service requests match this status.',state.user.role==='student'?`<button class="btn-brand mt-4" data-action="raise-complaint">Raise complaint</button>`:'')}</div>`}</div>`;
+  if (!skipFetch) state.data.complaints = (await api('/api/complaints')).complaints;
+  const status = state.filters.status || 'All'; const items = state.data.complaints.filter(x => status === 'All' || x.status === status);
+  const action = state.user.role === 'student' ? `<button class="btn-brand" data-action="raise-complaint">${icon('plus', 17)} Raise complaint</button>` : `<button class="btn-secondary" data-action="download-report" data-type="complaints">${icon('download', 17)} Export Excel</button>`;
+  $('#appContent').innerHTML = `${pageHeader('Service desk', 'Complaints', state.user.role === 'warden' ? 'Resolve resident issues and keep service levels visible.' : 'Report maintenance issues and follow their progress.', action)}<div class="mb-5 flex flex-wrap gap-2">${['All', 'Open', 'In Progress', 'Resolved'].map(x => `<button class="filter-pill ${status === x ? 'active' : ''}" data-filter-status="${x}">${x} (${state.data.complaints.filter(i => x === 'All' || i.status === x).length})</button>`).join('')}</div><div class="grid gap-4 ${state.user.role === 'warden' ? 'xl:grid-cols-2' : ''}">${items.length ? items.map(complaintCard).join('') : `<div class="card ${state.user.role === 'warden' ? 'xl:col-span-2' : ''}">${emptyState('wrench', 'No complaints found', 'No service requests match this status.', state.user.role === 'student' ? `<button class="btn-brand mt-4" data-action="raise-complaint">Raise complaint</button>` : '')}</div>`}</div>`;
 }
 
 function complaintCard(c) {
-  return `<div class="card p-5"><div class="flex items-start gap-4"><div class="flex h-11 w-11 flex-none items-center justify-center rounded-xl ${c.priority==='High'?'bg-red-50 text-red-600':c.priority==='Medium'?'bg-amber-50 text-amber-600':'bg-slate-100 text-slate-500'}">${icon('wrench',19)}</div><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">${esc(c.category)}</span>${priorityBadge(c.priority)}</div><h3 class="mt-1 text-sm font-extrabold text-navy-950">${esc(c.subject)}</h3><p class="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">${esc(c.description)}</p><div class="mt-3 flex flex-wrap items-center gap-2">${statusBadge(c.status)}<span class="text-[10px] text-slate-400">${relative(c.createdAt)}</span>${state.user.role==='warden'?`<span class="text-[10px] text-slate-400">· ${esc(c.student?.name||'Unknown')} ${c.student?.room?`(${esc(c.student.room.number)})`:''}</span>`:''}</div>${c.resolution?`<div class="mt-3 rounded-xl bg-emerald-50 p-3 text-[11px] leading-5 text-emerald-800"><b>Update:</b> ${esc(c.resolution)}</div>`:''}</div>${state.user.role==='warden'?`<button class="action-btn" data-action="update-complaint" data-id="${c._id}">${icon('edit',17)}</button>`:''}</div></div>`;
+  return `<div class="card p-5"><div class="flex items-start gap-4"><div class="flex h-11 w-11 flex-none items-center justify-center rounded-xl ${c.priority === 'High' ? 'bg-red-50 text-red-600' : c.priority === 'Medium' ? 'bg-amber-50 text-amber-600' : 'bg-slate-100 text-slate-500'}">${icon('wrench', 19)}</div><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">${esc(c.category)}</span>${priorityBadge(c.priority)}</div><h3 class="mt-1 text-sm font-extrabold text-navy-950">${esc(c.subject)}</h3><p class="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">${esc(c.description)}</p><div class="mt-3 flex flex-wrap items-center gap-2">${statusBadge(c.status)}<span class="text-[10px] text-slate-400">${relative(c.createdAt)}</span>${state.user.role === 'warden' ? `<span class="text-[10px] text-slate-400">· ${esc(c.student?.name || 'Unknown')} ${c.student?.room ? `(${esc(c.student.room.number)})` : ''}</span>` : ''}</div>${c.resolution ? `<div class="mt-3 rounded-xl bg-emerald-50 p-3 text-[11px] leading-5 text-emerald-800"><b>Update:</b> ${esc(c.resolution)}</div>` : ''}</div>${state.user.role === 'warden' ? `<button class="action-btn" data-action="update-complaint" data-id="${c._id}">${icon('edit', 17)}</button>` : ''}</div></div>`;
 }
 
 function filterVisitorsList(all) {
-  const status=state.filters.status||'All';
-  const search=normalizeQuery(state.filters.search||'');
-  return all.filter((x)=>{
-    const matchesStatus = status==='All'||x.status===status;
+  const status = state.filters.status || 'All';
+  const search = normalizeQuery(state.filters.search || '');
+  return all.filter((x) => {
+    const matchesStatus = status === 'All' || x.status === status;
     let matchesSearch = !search;
     if (search === 'check in' || search === 'checked in' || search === 'checkin') matchesSearch = x.status === 'Checked In';
     else if (search === 'check out' || search === 'checked out' || search === 'checkout') matchesSearch = x.status === 'Checked Out';
     else if (['pending', 'approved', 'rejected'].includes(search)) matchesSearch = (x.status || '').toLowerCase() === search;
-    else if (search) matchesSearch = matchesText(`${x.visitorName} ${x.relation} ${x.phone||''} ${x.purpose||''} ${x.status} ${x.student?.name||''} ${x.student?.studentId||''}`, search);
+    else if (search) matchesSearch = matchesText(`${x.visitorName} ${x.relation} ${x.phone || ''} ${x.purpose || ''} ${x.status} ${x.student?.name || ''} ${x.student?.studentId || ''}`, search);
     return matchesStatus && matchesSearch;
   });
 }
 
 function renderVisitorsResultsHtml(items) {
-  return items.length ? `<div class="space-y-3 md:hidden">${items.map(visitorMobileCard).join('')}</div><div class="card hidden overflow-hidden md:block"><div class="table-wrap"><table class="data-table"><thead><tr><th class="table-cell">Visitor</th>${state.user.role==='warden'?'<th class="table-cell">Visiting</th>':''}<th class="table-cell">Schedule</th><th class="table-cell">Purpose</th><th class="table-cell">Status</th>${state.user.role==='warden'?'<th class="table-cell text-right">Gate action</th>':''}</tr></thead><tbody>${items.map(visitorRow).join('')}</tbody></table></div></div>` : `<div class="card overflow-hidden">${emptyState('visitor','No visitors found','Visitor passes matching this filter will appear here.')}</div>`;
+  return items.length ? `<div class="space-y-3 md:hidden">${items.map(visitorMobileCard).join('')}</div><div class="card hidden overflow-hidden md:block"><div class="table-wrap"><table class="data-table"><thead><tr><th class="table-cell">Visitor</th>${state.user.role === 'warden' ? '<th class="table-cell">Visiting</th>' : ''}<th class="table-cell">Schedule</th><th class="table-cell">Purpose</th><th class="table-cell">Status</th>${state.user.role === 'warden' ? '<th class="table-cell text-right">Gate action</th>' : ''}</tr></thead><tbody>${items.map(visitorRow).join('')}</tbody></table></div></div>` : `<div class="card overflow-hidden">${emptyState('visitor', 'No visitors found', 'Visitor passes matching this filter will appear here.')}</div>`;
 }
 
 async function renderVisitors(skipFetch = false) {
   if (!skipFetch) {
-    state.data.visitors=(await api('/api/visitors')).visitors;
-    if(state.user.role==='warden'&&!state.data.students)state.data.students=(await api('/api/students')).students;
+    if (state.user.role === 'warden') {
+      const [visData, studentData] = await Promise.all([
+        api('/api/visitors'),
+        state.data.students ? Promise.resolve({ students: state.data.students }) : api('/api/students')
+      ]);
+      state.data.visitors = visData.visitors;
+      state.data.students = studentData.students;
+    } else {
+      state.data.visitors = (await api('/api/visitors')).visitors;
+    }
   }
   const all = state.data.visitors;
-  const status=state.filters.status||'All';
-  const statusCounts = ['All','Pending','Approved','Checked In','Checked Out','Rejected'];
-  const items=filterVisitorsList(all);
-  const action=`${state.user.role==='warden'?`<button class="btn-secondary" data-action="download-report" data-type="visitors">${icon('download',17)} Excel</button>`:''}<button class="btn-brand" data-action="request-visitor">${icon('plus',17)} ${state.user.role==='warden'?'Add visitor':'Request pass'}</button>`;
-  $('#appContent').innerHTML=`${pageHeader('Gate register','Visitor records',state.user.role==='warden'?'Approve visits and manage live check-ins.':'Request entry for a guardian, relative or guest.',action)}
-  <div class="card mb-5 flex flex-col gap-3 p-3 xl:flex-row xl:items-center"><div class="input-wrap flex-1 min-w-0"><span>${icon('search',17)}</span><input id="tableSearch" class="input pl-11" value="${esc(state.filters.search||'')}" placeholder="${state.user.role==='warden'?'Search visitor, student name, relation or status…':'Search visitor name, relation, purpose or status…'}"></div><div class="flex flex-wrap gap-2">${statusCounts.map(x=>`<button class="filter-pill ${status===x?'active':''}" data-filter-status="${x}">${x} (${all.filter(i=>x==='All'||i.status===x).length})</button>`).join('')}</div></div>
+  const status = state.filters.status || 'All';
+  const statusCounts = ['All', 'Pending', 'Approved', 'Checked In', 'Checked Out', 'Rejected'];
+  const items = filterVisitorsList(all);
+  const action = `${state.user.role === 'warden' ? `<button class="btn-secondary" data-action="download-report" data-type="visitors">${icon('download', 17)} Excel</button>` : ''}<button class="btn-brand" data-action="request-visitor">${icon('plus', 17)} ${state.user.role === 'warden' ? 'Add visitor' : 'Request pass'}</button>`;
+  $('#appContent').innerHTML = `${pageHeader('Gate register', 'Visitor records', state.user.role === 'warden' ? 'Approve visits and manage live check-ins.' : 'Request entry for a guardian, relative or guest.', action)}
+  <div class="card mb-5 flex flex-col gap-3 p-3 xl:flex-row xl:items-center"><div class="input-wrap flex-1 min-w-0"><span>${icon('search', 17)}</span><input id="tableSearch" class="input pl-11" value="${esc(state.filters.search || '')}" placeholder="${state.user.role === 'warden' ? 'Search visitor, student name, relation or status…' : 'Search visitor name, relation, purpose or status…'}"></div><div class="flex flex-wrap gap-2">${statusCounts.map(x => `<button class="filter-pill ${status === x ? 'active' : ''}" data-filter-status="${x}">${x} (${all.filter(i => x === 'All' || i.status === x).length})</button>`).join('')}</div></div>
   <div id="visitorsResults">${renderVisitorsResultsHtml(items)}</div>`;
-  $('#tableSearch')?.addEventListener('input',(e)=>{
-    state.filters.search=e.target.value;
-    const box=$('#visitorsResults');
-    if(box) box.innerHTML=renderVisitorsResultsHtml(filterVisitorsList(state.data.visitors));
+  $('#tableSearch')?.addEventListener('input', (e) => {
+    state.filters.search = e.target.value;
+    const box = $('#visitorsResults');
+    if (box) box.innerHTML = renderVisitorsResultsHtml(filterVisitorsList(state.data.visitors));
   });
 }
 
 function visitorMobileCard(v) {
-  let action='';
-  if(state.user.role==='warden'){
-    if(v.status==='Pending') action=`<button class="btn-secondary flex-1" data-action="visitor-status" data-id="${v._id}" data-status="Rejected">Reject</button><button class="btn-brand flex-1" data-action="visitor-status" data-id="${v._id}" data-status="Approved">Approve</button>`;
-    else if(v.status==='Approved') action=`<button class="btn-brand w-full" data-action="visitor-status" data-id="${v._id}" data-status="Checked In">Check in</button>`;
-    else if(v.status==='Checked In') action=`<button class="btn-secondary w-full" data-action="visitor-status" data-id="${v._id}" data-status="Checked Out">Check out</button>`;
+  let action = '';
+  if (state.user.role === 'warden') {
+    if (v.status === 'Pending') action = `<button class="btn-secondary flex-1" data-action="visitor-status" data-id="${v._id}" data-status="Rejected">Reject</button><button class="btn-brand flex-1" data-action="visitor-status" data-id="${v._id}" data-status="Approved">Approve</button>`;
+    else if (v.status === 'Approved') action = `<button class="btn-brand w-full" data-action="visitor-status" data-id="${v._id}" data-status="Checked In">Check in</button>`;
+    else if (v.status === 'Checked In') action = `<button class="btn-secondary w-full" data-action="visitor-status" data-id="${v._id}" data-status="Checked Out">Check out</button>`;
   }
   return `<div class="card p-4">
     <div class="flex items-start justify-between gap-2">
@@ -898,8 +925,8 @@ function visitorMobileCard(v) {
       ${statusBadge(v.status)}
     </div>
     <div class="mt-3 space-y-1.5 rounded-xl bg-slate-50 p-3 text-xs">
-      ${state.user.role==='warden'?`<p class="text-slate-600">Visiting: <b class="text-navy-900">${esc(v.student?.name||'Unknown')}</b> (${esc(v.student?.studentId||'')})</p>`:''}
-      <p class="text-slate-600">Schedule: <b class="text-navy-900">${formatDate(v.visitDate)}</b> · ${esc(v.visitTime||'—')}</p>
+      ${state.user.role === 'warden' ? `<p class="text-slate-600">Visiting: <b class="text-navy-900">${esc(v.student?.name || 'Unknown')}</b> (${esc(v.student?.studentId || '')})</p>` : ''}
+      <p class="text-slate-600">Schedule: <b class="text-navy-900">${formatDate(v.visitDate)}</b> · ${esc(v.visitTime || '—')}</p>
       <p class="break-words text-slate-600">Purpose: ${esc(v.purpose)}</p>
     </div>
     ${action ? `<div class="mt-3 flex gap-2">${action}</div>` : ''}
@@ -907,23 +934,23 @@ function visitorMobileCard(v) {
 }
 
 function visitorRow(v) {
-  let action='';
-  if(state.user.role==='warden'){
-    if(v.status==='Pending') action=`<button class="btn-secondary py-1.5" data-action="visitor-status" data-id="${v._id}" data-status="Rejected">Reject</button><button class="btn-brand py-1.5" data-action="visitor-status" data-id="${v._id}" data-status="Approved">Approve</button>`;
-    else if(v.status==='Approved') action=`<button class="btn-brand py-1.5" data-action="visitor-status" data-id="${v._id}" data-status="Checked In">Check in</button>`;
-    else if(v.status==='Checked In') action=`<button class="btn-secondary py-1.5" data-action="visitor-status" data-id="${v._id}" data-status="Checked Out">Check out</button>`;
+  let action = '';
+  if (state.user.role === 'warden') {
+    if (v.status === 'Pending') action = `<button class="btn-secondary py-1.5" data-action="visitor-status" data-id="${v._id}" data-status="Rejected">Reject</button><button class="btn-brand py-1.5" data-action="visitor-status" data-id="${v._id}" data-status="Approved">Approve</button>`;
+    else if (v.status === 'Approved') action = `<button class="btn-brand py-1.5" data-action="visitor-status" data-id="${v._id}" data-status="Checked In">Check in</button>`;
+    else if (v.status === 'Checked In') action = `<button class="btn-secondary py-1.5" data-action="visitor-status" data-id="${v._id}" data-status="Checked Out">Check out</button>`;
   }
-  return `<tr><td class="table-cell"><div class="flex items-center gap-3"><div class="avatar avatar-sm">${initials(v.visitorName)}</div><div><p class="font-bold text-navy-900">${esc(v.visitorName)}</p><p class="text-[10px] text-slate-400">${esc(v.relation)} · ${esc(v.phone)}</p></div></div></td>${state.user.role==='warden'?`<td class="table-cell"><p class="font-semibold text-slate-700">${esc(v.student?.name||'Unknown')}</p><p class="text-[10px] text-slate-400">${esc(v.student?.studentId||'')}</p></td>`:''}<td class="table-cell"><p class="text-xs font-semibold text-slate-700">${formatDate(v.visitDate)}</p><p class="text-[10px] text-slate-400">${esc(v.visitTime||'—')}</p></td><td class="table-cell"><p class="max-w-52 truncate text-xs">${esc(v.purpose)}</p></td><td class="table-cell">${statusBadge(v.status)}</td>${state.user.role==='warden'?`<td class="table-cell"><div class="flex justify-end gap-2">${action||'<span class="text-[10px] text-slate-400">No action</span>'}</div></td>`:''}</tr>`;
+  return `<tr><td class="table-cell"><div class="flex items-center gap-3"><div class="avatar avatar-sm">${initials(v.visitorName)}</div><div><p class="font-bold text-navy-900">${esc(v.visitorName)}</p><p class="text-[10px] text-slate-400">${esc(v.relation)} · ${esc(v.phone)}</p></div></div></td>${state.user.role === 'warden' ? `<td class="table-cell"><p class="font-semibold text-slate-700">${esc(v.student?.name || 'Unknown')}</p><p class="text-[10px] text-slate-400">${esc(v.student?.studentId || '')}</p></td>` : ''}<td class="table-cell"><p class="text-xs font-semibold text-slate-700">${formatDate(v.visitDate)}</p><p class="text-[10px] text-slate-400">${esc(v.visitTime || '—')}</p></td><td class="table-cell"><p class="max-w-52 truncate text-xs">${esc(v.purpose)}</p></td><td class="table-cell">${statusBadge(v.status)}</td>${state.user.role === 'warden' ? `<td class="table-cell"><div class="flex justify-end gap-2">${action || '<span class="text-[10px] text-slate-400">No action</span>'}</div></td>` : ''}</tr>`;
 }
 
 function renderReports() {
-  const reports=[['students','users','Student register','Profiles, room, course and guardian details'],['rooms','bed','Room occupancy','Capacity, availability and bed utilization'],['fees','wallet','Fee collection','Amounts, status, due dates and transactions'],['leaves','calendar','Leave register','Travel dates, reasons and decisions'],['complaints','wrench','Complaint log','Categories, priorities, status and resolutions'],['visitors','visitor','Visitor register','Guest identity, schedule and gate status']];
-  $('#appContent').innerHTML=`${pageHeader('Warden only','Reports & exports','Download formatted Excel workbooks for records and submission.')}<div class="mb-5 flex items-start gap-3 rounded-2xl border border-brand-100 bg-brand-50 p-4 text-brand-800"><div class="mt-0.5">${icon('shield',20)}</div><div><p class="text-xs font-extrabold">Protected administrative feature</p><p class="mt-1 text-[11px] leading-5">All reports are generated securely on demand. Student accounts cannot access these endpoints.</p></div></div><div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">${reports.map(r=>`<div class="card report-card p-5"><div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">${icon(r[1],21)}</div><h3 class="mt-5 text-base font-black text-navy-950">${r[2]}</h3><p class="mt-1 min-h-10 text-xs leading-5 text-slate-500">${r[3]}</p><div class="mt-5 flex items-center justify-between border-t border-slate-100 pt-4"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Excel .xlsx</span><button class="btn-secondary py-1.5" data-action="download-report" data-type="${r[0]}">${icon('download',15)} Download</button></div></div>`).join('')}</div>`;
+  const reports = [['students', 'users', 'Student register', 'Profiles, room, course and guardian details'], ['rooms', 'bed', 'Room occupancy', 'Capacity, availability and bed utilization'], ['fees', 'wallet', 'Fee collection', 'Amounts, status, due dates and transactions'], ['leaves', 'calendar', 'Leave register', 'Travel dates, reasons and decisions'], ['complaints', 'wrench', 'Complaint log', 'Categories, priorities, status and resolutions'], ['visitors', 'visitor', 'Visitor register', 'Guest identity, schedule and gate status']];
+  $('#appContent').innerHTML = `${pageHeader('Warden only', 'Reports & exports', 'Download formatted Excel workbooks for records and submission.')}<div class="mb-5 flex items-start gap-3 rounded-2xl border border-brand-100 bg-brand-50 p-4 text-brand-800"><div class="mt-0.5">${icon('shield', 20)}</div><div><p class="text-xs font-extrabold">Protected administrative feature</p><p class="mt-1 text-[11px] leading-5">All reports are generated securely on demand. Student accounts cannot access these endpoints.</p></div></div><div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">${reports.map(r => `<div class="card report-card p-5"><div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">${icon(r[1], 21)}</div><h3 class="mt-5 text-base font-black text-navy-950">${r[2]}</h3><p class="mt-1 min-h-10 text-xs leading-5 text-slate-500">${r[3]}</p><div class="mt-5 flex items-center justify-between border-t border-slate-100 pt-4"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Excel .xlsx</span><button class="btn-secondary py-1.5" data-action="download-report" data-type="${r[0]}">${icon('download', 15)} Download</button></div></div>`).join('')}</div>`;
 }
 
 function renderProfile() {
-  const u=state.user;
-  $('#appContent').innerHTML=`${pageHeader('Account','Profile & security','Keep your contact information and credentials up to date.')}<div class="grid gap-5 xl:grid-cols-[1fr_360px]"><div class="card"><div class="border-b border-slate-100 p-5 sm:p-6"><h3 class="section-title">Personal information</h3><p class="mt-1 text-xs text-slate-500">Fields you can update from this portal.</p></div><form data-form="profile" class="p-5 sm:p-6"><div class="grid gap-4 sm:grid-cols-2">${field('Full name','name',{value:u.name})}${field('Email address','email',{type:'email',value:u.email,readonly:true})}${field('Phone number','phone',{value:u.phone||'',placeholder:'+91 98765 43210'})}${u.role==='student'?`${field('Student ID','studentId',{value:u.studentId||'',readonly:true})}${field('Gender','gender',{value:u.gender||'—',readonly:true})}${field('Program','programLevel',{value:u.programLevel||'UG',readonly:true})}${field('Course','course',{value:u.course||'',readonly:true})}${field('Year','year',{value:u.year||'',readonly:true})}${field('Guardian name','guardianName',{value:u.guardianName||''})}${field('Guardian phone','guardianPhone',{value:u.guardianPhone||''})}<div class="sm:col-span-2">${textArea('Home address','address',u.address||'','Full postal address',false)}</div>`:''}</div><div class="mt-6 flex justify-end"><button class="btn-brand" type="submit" data-submit-button>${icon('check',16)} Save changes</button></div></form></div><div class="space-y-5"><div class="card p-5"><div class="flex items-center gap-4"><div class="avatar h-16 w-16 rounded-2xl text-lg">${initials(u.name)}</div><div><h3 class="text-base font-black text-navy-950">${esc(u.name)}</h3><p class="mt-1 text-xs text-slate-500">${u.role==='warden'?'Chief Warden':esc(u.studentId)}</p><div class="mt-2">${statusBadge('Active')}</div></div></div></div><div class="card p-5"><div class="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600">${icon('lock',19)}</div><h3 class="mt-4 text-sm font-black text-navy-950">Password & security</h3><p class="mt-1 text-xs leading-5 text-slate-500">Use at least 8 characters and never share your password.</p><button class="btn-secondary mt-4 w-full" data-action="change-password">Change password</button></div><div class="card border-emerald-100 bg-emerald-50 p-5"><div class="flex items-center gap-2 text-emerald-700">${icon('shield',18)}<b class="text-xs">Secure session active</b></div><p class="mt-2 text-[11px] leading-5 text-emerald-700/80">Your session is protected with an HttpOnly authentication cookie and automatically expires.</p></div></div></div>`;
+  const u = state.user;
+  $('#appContent').innerHTML = `${pageHeader('Account', 'Profile & security', 'Keep your contact information and credentials up to date.')}<div class="grid gap-5 xl:grid-cols-[1fr_360px]"><div class="card"><div class="border-b border-slate-100 p-5 sm:p-6"><h3 class="section-title">Personal information</h3><p class="mt-1 text-xs text-slate-500">Fields you can update from this portal.</p></div><form data-form="profile" class="p-5 sm:p-6"><div class="grid gap-4 sm:grid-cols-2">${field('Full name', 'name', { value: u.name })}${field('Email address', 'email', { type: 'email', value: u.email, readonly: true })}${field('Phone number', 'phone', { value: u.phone || '', placeholder: '+91 98765 43210' })}${u.role === 'student' ? `${field('Student ID', 'studentId', { value: u.studentId || '', readonly: true })}${field('Gender', 'gender', { value: u.gender || '—', readonly: true })}${field('Program', 'programLevel', { value: u.programLevel || 'UG', readonly: true })}${field('Course', 'course', { value: u.course || '', readonly: true })}${field('Year', 'year', { value: u.year || '', readonly: true })}${field('Guardian name', 'guardianName', { value: u.guardianName || '' })}${field('Guardian phone', 'guardianPhone', { value: u.guardianPhone || '' })}<div class="sm:col-span-2">${textArea('Home address', 'address', u.address || '', 'Full postal address', false)}</div>` : ''}</div><div class="mt-6 flex justify-end"><button class="btn-brand" type="submit" data-submit-button>${icon('check', 16)} Save changes</button></div></form></div><div class="space-y-5"><div class="card p-5"><div class="flex items-center gap-4"><div class="avatar h-16 w-16 rounded-2xl text-lg">${initials(u.name)}</div><div><h3 class="text-base font-black text-navy-950">${esc(u.name)}</h3><p class="mt-1 text-xs text-slate-500">${u.role === 'warden' ? 'Chief Warden' : esc(u.studentId)}</p><div class="mt-2">${statusBadge('Active')}</div></div></div></div><div class="card p-5"><div class="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600">${icon('lock', 19)}</div><h3 class="mt-4 text-sm font-black text-navy-950">Password & security</h3><p class="mt-1 text-xs leading-5 text-slate-500">Use at least 8 characters and never share your password.</p><button class="btn-secondary mt-4 w-full" data-action="change-password">Change password</button></div><div class="card border-emerald-100 bg-emerald-50 p-5"><div class="flex items-center gap-2 text-emerald-700">${icon('shield', 18)}<b class="text-xs">Secure session active</b></div><p class="mt-2 text-[11px] leading-5 text-emerald-700/80">Your session is protected with an HttpOnly authentication cookie and automatically expires.</p></div></div></div>`;
 }
 
 const normalizeQuery = (q = '') => String(q || '').toLowerCase().replace(/[-_\s]+/g, ' ').trim();
@@ -942,146 +969,146 @@ const STATUS_SEARCH_WORDS = new Set([
 ]);
 
 function renderFilter() {
-  if(state.view==='rooms')renderRooms(true); else if(state.view==='students')renderStudents(true); else if(state.view==='leaves')renderLeaves(true); else if(state.view==='fees')renderFees(true); else if(state.view==='complaints')renderComplaints(true); else if(state.view==='visitors')renderVisitors(true);
+  if (state.view === 'rooms') renderRooms(true); else if (state.view === 'students') renderStudents(true); else if (state.view === 'leaves') renderLeaves(true); else if (state.view === 'fees') renderFees(true); else if (state.view === 'complaints') renderComplaints(true); else if (state.view === 'visitors') renderVisitors(true);
 }
 
-function openRoomForm(room=null) {
-  modal({title:room?'Edit room':'Add a new room',subtitle:room?'Update inventory and maintenance status.':'Create a separate male or female room in the hostel inventory.',body:`<form data-form="room" data-id="${room?room._id:''}"><div class="grid gap-4 sm:grid-cols-2">${field('Room number','number',{value:room?.number||'',placeholder:'A-101'})}${field('Block','block',{value:room?.block||'',placeholder:'A Block'})}${selectField('Room gender','gender',[['Male','Male students'],['Female','Female students']],room?.gender||'Male')}${field('Floor','floor',{type:'number',value:room?.floor||1,min:0,max:20})}${selectField('Room type','type',['Single','Double','Triple','Four Sharing'],room?.type||'Double')}${field('Bed capacity','capacity',{type:'number',value:room?.capacity||2,min:1,max:8})}${selectField('Status','status',['Available','Occupied','Maintenance'],room?.status||'Available')}${field('Amenities (comma separated)','amenities',{value:(room?.amenities||[]).join(', '),placeholder:'Wi-Fi, Study table, Attached bath',required:false})}</div><div class="modal-footer modal-form-footer">${modalButtons(room?'Save changes':'Create room')}</div></form>`});
+function openRoomForm(room = null) {
+  modal({ title: room ? 'Edit room' : 'Add a new room', subtitle: room ? 'Update inventory and maintenance status.' : 'Create a separate male or female room in the hostel inventory.', body: `<form data-form="room" data-id="${room ? room._id : ''}"><div class="grid gap-4 sm:grid-cols-2">${field('Room number', 'number', { value: room?.number || '', placeholder: 'A-101' })}${field('Block', 'block', { value: room?.block || '', placeholder: 'A Block' })}${selectField('Room gender', 'gender', [['Male', 'Male students'], ['Female', 'Female students']], room?.gender || 'Male')}${field('Floor', 'floor', { type: 'number', value: room?.floor || 1, min: 0, max: 20 })}${selectField('Room type', 'type', ['Single', 'Double', 'Triple', 'Four Sharing'], room?.type || 'Double')}${field('Bed capacity', 'capacity', { type: 'number', value: room?.capacity || 2, min: 1, max: 8 })}${selectField('Status', 'status', ['Available', 'Occupied', 'Maintenance'], room?.status || 'Available')}${field('Amenities (comma separated)', 'amenities', { value: (room?.amenities || []).join(', '), placeholder: 'Wi-Fi, Study table, Attached bath', required: false })}</div><div class="modal-footer modal-form-footer">${modalButtons(room ? 'Save changes' : 'Create room')}</div></form>` });
 }
 
 function openRoomDetails(room) {
-  modal({title:`Room ${room.number}`,subtitle:`${room.block} · Floor ${room.floor} · ${room.type} · ${room.gender || 'Unassigned'} wing`,size:'modal-lg',body:`<div class="grid gap-5 sm:grid-cols-[200px_1fr]"><div class="flex min-h-36 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-50 to-sky-50 text-brand-700">${icon('building',72)}</div><div class="min-w-0"><div class="flex flex-wrap gap-2">${statusBadge(room.status)}${genderBadge(room.gender)}<span class="badge bg-slate-100 text-slate-600">${room.occupiedBeds}/${room.capacity} beds</span></div><h4 class="mt-5 text-xs font-extrabold uppercase tracking-wider text-slate-400">Amenities</h4><div class="mt-2 flex flex-wrap gap-2">${room.amenities.map(a=>`<span class="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold">${esc(a)}</span>`).join('')||'—'}</div></div></div><div class="mt-6"><div class="flex flex-wrap items-center justify-between gap-2"><h4 class="text-sm font-black text-navy-950">Current occupants</h4><button class="btn-secondary py-1.5" data-action="allocate-room" data-id="${room._id}">${icon('plus',15)} Allocate</button></div><div class="mt-3 space-y-2">${room.occupants.length?room.occupants.map(o=>`<div class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-100 p-3"><div class="avatar avatar-sm">${initials(o.name)}</div><div class="min-w-0 flex-1"><p class="truncate text-xs font-bold text-navy-900">${esc(o.name)}</p><p class="truncate text-[10px] text-slate-400">${esc(o.studentId)} · ${esc(o.gender||'')} · ${esc(o.course||'')}</p></div><button class="btn-danger py-1.5" data-action="remove-allocation" data-room="${room._id}" data-id="${o._id}">Remove</button></div>`).join(''):`<div class="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-400">No occupants assigned</div>`}</div></div>`});
+  modal({ title: `Room ${room.number}`, subtitle: `${room.block} · Floor ${room.floor} · ${room.type} · ${room.gender || 'Unassigned'} wing`, size: 'modal-lg', body: `<div class="grid gap-5 sm:grid-cols-[200px_1fr]"><div class="flex min-h-36 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-50 to-sky-50 text-brand-700">${icon('building', 72)}</div><div class="min-w-0"><div class="flex flex-wrap gap-2">${statusBadge(room.status)}${genderBadge(room.gender)}<span class="badge bg-slate-100 text-slate-600">${room.occupiedBeds}/${room.capacity} beds</span></div><h4 class="mt-5 text-xs font-extrabold uppercase tracking-wider text-slate-400">Amenities</h4><div class="mt-2 flex flex-wrap gap-2">${room.amenities.map(a => `<span class="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold">${esc(a)}</span>`).join('') || '—'}</div></div></div><div class="mt-6"><div class="flex flex-wrap items-center justify-between gap-2"><h4 class="text-sm font-black text-navy-950">Current occupants</h4><button class="btn-secondary py-1.5" data-action="allocate-room" data-id="${room._id}">${icon('plus', 15)} Allocate</button></div><div class="mt-3 space-y-2">${room.occupants.length ? room.occupants.map(o => `<div class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-100 p-3"><div class="avatar avatar-sm">${initials(o.name)}</div><div class="min-w-0 flex-1"><p class="truncate text-xs font-bold text-navy-900">${esc(o.name)}</p><p class="truncate text-[10px] text-slate-400">${esc(o.studentId)} · ${esc(o.gender || '')} · ${esc(o.course || '')}</p></div><button class="btn-danger py-1.5" data-action="remove-allocation" data-room="${room._id}" data-id="${o._id}">Remove</button></div>`).join('') : `<div class="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-400">No occupants assigned</div>`}</div></div>` });
 }
 
 function openAllocation(room) {
-  const students=state.data.students||[];
-  const roomGender=room.gender||'';
-  const options=students.filter(s=>s.active&&(!roomGender||s.gender===roomGender)&&String(s.roomId||'')!==String(room._id)).map(s=>[s._id,`${s.name} · ${s.studentId}${s.room?` (currently ${s.room.number})`:' (unallocated)'}`]);
-  modal({title:`Allocate room ${room.number}`,subtitle:`${roomGender?`${roomGender} room · `:''}${room.vacantBeds} vacant bed${room.vacantBeds===1?'':'s'} available.`,body:options.length?`<form data-form="allocation" data-id="${room._id}">${roomGender?`<div class="mb-4 rounded-xl bg-sky-50 p-3 text-[11px] font-semibold text-sky-800">Only ${esc(roomGender.toLowerCase())} students are shown for this ${esc(roomGender.toLowerCase())} room.</div>`:''}${selectField('Select student','studentId',options)}<div class="mt-4 rounded-xl bg-amber-50 p-3 text-[11px] leading-5 text-amber-800">If the selected student already has a room, they will be moved to ${esc(room.number)}.</div><div class="modal-footer modal-form-footer">${modalButtons('Allocate room')}</div></form>`:emptyState('users','No eligible students',roomGender?`No active ${roomGender.toLowerCase()} students are available for this room.`:'All active students are already assigned to this room.')});
+  const students = state.data.students || [];
+  const roomGender = room.gender || '';
+  const options = students.filter(s => s.active && (!roomGender || s.gender === roomGender) && String(s.roomId || '') !== String(room._id)).map(s => [s._id, `${s.name} · ${s.studentId}${s.room ? ` (currently ${s.room.number})` : ' (unallocated)'}`]);
+  modal({ title: `Allocate room ${room.number}`, subtitle: `${roomGender ? `${roomGender} room · ` : ''}${room.vacantBeds} vacant bed${room.vacantBeds === 1 ? '' : 's'} available.`, body: options.length ? `<form data-form="allocation" data-id="${room._id}">${roomGender ? `<div class="mb-4 rounded-xl bg-sky-50 p-3 text-[11px] font-semibold text-sky-800">Only ${esc(roomGender.toLowerCase())} students are shown for this ${esc(roomGender.toLowerCase())} room.</div>` : ''}${selectField('Select student', 'studentId', options)}<div class="mt-4 rounded-xl bg-amber-50 p-3 text-[11px] leading-5 text-amber-800">If the selected student already has a room, they will be moved to ${esc(room.number)}.</div><div class="modal-footer modal-form-footer">${modalButtons('Allocate room')}</div></form>` : emptyState('users', 'No eligible students', roomGender ? `No active ${roomGender.toLowerCase()} students are available for this room.` : 'All active students are already assigned to this room.') });
 }
 
-function openStudentForm(student=null) {
-  modal({title:student?'Edit student':'Register a student',subtitle:student?'Update resident and guardian details.':'A student account will be created automatically.',size:'modal-lg',body:`<form data-form="student" data-id="${student?student._id:''}"><div class="grid gap-4 sm:grid-cols-2">${field('Full name','name',{value:student?.name||''})}${field('Student ID','studentId',{value:student?.studentId||'',placeholder:'SH2026012'})}${selectField('Gender','gender',['Male','Female'],student?.gender||'Male')}${selectField('Program level','programLevel',[['UG','UG (Undergraduate)'],['PG','PG (Postgraduate)']],student?.programLevel||'UG')}${field('Email','email',{type:'email',value:student?.email||'',placeholder:'student@smartstay.edu'})}${field('Phone','phone',{value:student?.phone||''})}${field('Course','course',{value:student?.course||''})}${selectField('Year','year',['1st Year','2nd Year','3rd Year','4th Year','5th Year'],student?.year||'1st Year')}${field('Guardian name','guardianName',{value:student?.guardianName||'',required:false})}${field('Guardian phone','guardianPhone',{value:student?.guardianPhone||'',required:false})}${!student?field('Temporary password','password',{value:'Student@123',min:8}):''}<div class="sm:col-span-2">${textArea('Address','address',student?.address||'','Home address',false)}</div></div><div class="modal-footer modal-form-footer">${modalButtons(student?'Save changes':'Create student account')}</div></form>`});
+function openStudentForm(student = null) {
+  modal({ title: student ? 'Edit student' : 'Register a student', subtitle: student ? 'Update resident and guardian details.' : 'A student account will be created automatically.', size: 'modal-lg', body: `<form data-form="student" data-id="${student ? student._id : ''}"><div class="grid gap-4 sm:grid-cols-2">${field('Full name', 'name', { value: student?.name || '' })}${field('Student ID', 'studentId', { value: student?.studentId || '', placeholder: 'SH2026012' })}${selectField('Gender', 'gender', ['Male', 'Female'], student?.gender || 'Male')}${selectField('Program level', 'programLevel', [['UG', 'UG (Undergraduate)'], ['PG', 'PG (Postgraduate)']], student?.programLevel || 'UG')}${field('Email', 'email', { type: 'email', value: student?.email || '', placeholder: 'student@smartstay.edu' })}${field('Phone', 'phone', { value: student?.phone || '' })}${field('Course', 'course', { value: student?.course || '' })}${selectField('Year', 'year', ['1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year'], student?.year || '1st Year')}${field('Guardian name', 'guardianName', { value: student?.guardianName || '', required: false })}${field('Guardian phone', 'guardianPhone', { value: student?.guardianPhone || '', required: false })}${!student ? field('Temporary password', 'password', { value: 'Student@123', min: 8 }) : ''}<div class="sm:col-span-2">${textArea('Address', 'address', student?.address || '', 'Home address', false)}</div></div><div class="modal-footer modal-form-footer">${modalButtons(student ? 'Save changes' : 'Create student account')}</div></form>` });
 }
 
 function openStudentDetails(s) {
-  modal({title:s.name,subtitle:`${s.studentId} · ${s.year}`,body:`<div class="flex items-center gap-4 rounded-2xl bg-slate-50 p-4"><div class="avatar h-14 w-14 rounded-2xl text-base">${initials(s.name)}</div><div class="min-w-0"><p class="truncate text-sm font-black text-navy-950">${esc(s.course||'—')}</p><div class="mt-1 flex flex-wrap gap-2">${statusBadge(s.active?'Active':'Inactive')}${genderBadge(s.gender)}${programBadge(s.programLevel)}</div></div></div><div class="mt-5 grid grid-cols-2 gap-4 text-xs"><div class="min-w-0"><span class="text-slate-400">Email</span><b class="mt-1 block break-all text-navy-900">${esc(s.email)}</b></div><div class="min-w-0"><span class="text-slate-400">Phone</span><b class="mt-1 block text-navy-900">${esc(s.phone||'—')}</b></div><div class="min-w-0"><span class="text-slate-400">Gender</span><b class="mt-1 block text-navy-900">${esc(s.gender||'—')}</b></div><div class="min-w-0"><span class="text-slate-400">Program</span><b class="mt-1 block text-navy-900">${esc(s.programLevel||'UG')}</b></div><div class="min-w-0"><span class="text-slate-400">Room</span><b class="mt-1 block text-navy-900">${esc(s.room?.number||'Not allocated')}</b></div><div class="min-w-0"><span class="text-slate-400">Guardian</span><b class="mt-1 block text-navy-900">${esc(s.guardianName||'—')}</b><small class="text-slate-400">${esc(s.guardianPhone||'')}</small></div><div class="col-span-2 min-w-0"><span class="text-slate-400">Address</span><b class="mt-1 block break-words text-navy-900">${esc(s.address||'—')}</b></div></div>`});
+  modal({ title: s.name, subtitle: `${s.studentId} · ${s.year}`, body: `<div class="flex items-center gap-4 rounded-2xl bg-slate-50 p-4"><div class="avatar h-14 w-14 rounded-2xl text-base">${initials(s.name)}</div><div class="min-w-0"><p class="truncate text-sm font-black text-navy-950">${esc(s.course || '—')}</p><div class="mt-1 flex flex-wrap gap-2">${statusBadge(s.active ? 'Active' : 'Inactive')}${genderBadge(s.gender)}${programBadge(s.programLevel)}</div></div></div><div class="mt-5 grid grid-cols-2 gap-4 text-xs"><div class="min-w-0"><span class="text-slate-400">Email</span><b class="mt-1 block break-all text-navy-900">${esc(s.email)}</b></div><div class="min-w-0"><span class="text-slate-400">Phone</span><b class="mt-1 block text-navy-900">${esc(s.phone || '—')}</b></div><div class="min-w-0"><span class="text-slate-400">Gender</span><b class="mt-1 block text-navy-900">${esc(s.gender || '—')}</b></div><div class="min-w-0"><span class="text-slate-400">Program</span><b class="mt-1 block text-navy-900">${esc(s.programLevel || 'UG')}</b></div><div class="min-w-0"><span class="text-slate-400">Room</span><b class="mt-1 block text-navy-900">${esc(s.room?.number || 'Not allocated')}</b></div><div class="min-w-0"><span class="text-slate-400">Guardian</span><b class="mt-1 block text-navy-900">${esc(s.guardianName || '—')}</b><small class="text-slate-400">${esc(s.guardianPhone || '')}</small></div><div class="col-span-2 min-w-0"><span class="text-slate-400">Address</span><b class="mt-1 block break-words text-navy-900">${esc(s.address || '—')}</b></div></div>` });
 }
 
 function openLeaveRequest() {
-  modal({title:'Request hostel leave',subtitle:'Complete all travel and emergency details.',body:`<form data-form="leave"><div class="grid gap-4 sm:grid-cols-2">${field('Departure date','fromDate',{type:'date',value:todayInput(1),min:todayInput(0)})}${field('Return date','toDate',{type:'date',value:todayInput(2),min:todayInput(0)})}${field('Destination','destination',{placeholder:'City / hometown'})}${field('Emergency contact','emergencyContact',{value:state.user.guardianPhone||state.user.phone||''})}</div><div class="mt-4">${textArea('Reason for leave','reason','','Explain why you need leave')}</div><div class="modal-footer modal-form-footer">${modalButtons('Submit request')}</div></form>`});
+  modal({ title: 'Request hostel leave', subtitle: 'Complete all travel and emergency details.', body: `<form data-form="leave"><div class="grid gap-4 sm:grid-cols-2">${field('Departure date', 'fromDate', { type: 'date', value: todayInput(1), min: todayInput(0) })}${field('Return date', 'toDate', { type: 'date', value: todayInput(2), min: todayInput(0) })}${field('Destination', 'destination', { placeholder: 'City / hometown' })}${field('Emergency contact', 'emergencyContact', { value: state.user.guardianPhone || state.user.phone || '' })}</div><div class="mt-4">${textArea('Reason for leave', 'reason', '', 'Explain why you need leave')}</div><div class="modal-footer modal-form-footer">${modalButtons('Submit request')}</div></form>` });
 }
 
 function openLeaveDecision(leave, decision) {
-  modal({title:`${decision} leave request`,subtitle:`${leave.student?.name} · ${formatDate(leave.fromDate)} to ${formatDate(leave.toDate)}`,body:`<form data-form="leave-decision" data-id="${leave._id}" data-decision="${decision}">${textArea('Warden note','wardenNote','',decision==='Approved'?'Optional travel instructions':'Reason for rejection',decision==='Rejected')}<div class="modal-footer modal-form-footer">${modalButtons(decision,decision==='Rejected')}</div></form>`,size:'modal-sm'});
+  modal({ title: `${decision} leave request`, subtitle: `${leave.student?.name} · ${formatDate(leave.fromDate)} to ${formatDate(leave.toDate)}`, body: `<form data-form="leave-decision" data-id="${leave._id}" data-decision="${decision}">${textArea('Warden note', 'wardenNote', '', decision === 'Approved' ? 'Optional travel instructions' : 'Reason for rejection', decision === 'Rejected')}<div class="modal-footer modal-form-footer">${modalButtons(decision, decision === 'Rejected')}</div></form>`, size: 'modal-sm' });
 }
 
 function openFeeForm(studentId = '') {
-  const students=(state.data.students||[]).filter(s=>s.active).map(s=>[s._id,`${s.name} · ${s.studentId}`]);
-  modal({title:'Assign a new fee',subtitle:'Create a charge for a student account.',body:`<form data-form="fee">${selectField('Student','studentId',students,studentId)}<div class="mt-4">${field('Fee description','title',{placeholder:'Hostel Fee — Semester 1'})}</div><div class="mt-4 grid gap-4 sm:grid-cols-2">${field('Amount (₹)','amount',{type:'number',min:1,placeholder:'40000'})}${field('Due date','dueDate',{type:'date',value:todayInput(14),min:todayInput(0)})}</div><div class="modal-footer modal-form-footer">${modalButtons('Assign fee')}</div></form>`});
+  const students = (state.data.students || []).filter(s => s.active).map(s => [s._id, `${s.name} · ${s.studentId}`]);
+  modal({ title: 'Assign a new fee', subtitle: 'Create a charge for a student account.', body: `<form data-form="fee">${selectField('Student', 'studentId', students, studentId)}<div class="mt-4">${field('Fee description', 'title', { placeholder: 'Hostel Fee — Semester 1' })}</div><div class="mt-4 grid gap-4 sm:grid-cols-2">${field('Amount (₹)', 'amount', { type: 'number', min: 1, placeholder: '40000' })}${field('Due date', 'dueDate', { type: 'date', value: todayInput(14), min: todayInput(0) })}</div><div class="modal-footer modal-form-footer">${modalButtons('Assign fee')}</div></form>` });
 }
 
 function openFeeStatus(fee) {
-  modal({title:'Update fee status',subtitle:`${fee.student?.name} · ${fee.title}`,size:'modal-sm',body:`<form data-form="fee-status" data-id="${fee._id}">${selectField('Payment status','status',['Pending','Paid','Overdue'],fee.status)}<div class="mt-4">${field('Transaction / reference ID','transactionId',{value:fee.transactionId||'',required:false})}</div><div class="modal-footer modal-form-footer">${modalButtons('Update status')}</div></form>`});
+  modal({ title: 'Update fee status', subtitle: `${fee.student?.name} · ${fee.title}`, size: 'modal-sm', body: `<form data-form="fee-status" data-id="${fee._id}">${selectField('Payment status', 'status', ['Pending', 'Paid', 'Overdue'], fee.status)}<div class="mt-4">${field('Transaction / reference ID', 'transactionId', { value: fee.transactionId || '', required: false })}</div><div class="modal-footer modal-form-footer">${modalButtons('Update status')}</div></form>` });
 }
 
 function openComplaintForm() {
-  modal({title:'Raise a complaint',subtitle:'Give enough detail for the maintenance team.',body:`<form data-form="complaint"><div class="grid gap-4 sm:grid-cols-2">${selectField('Category','category',['Electrical','Plumbing','Internet','Furniture','Housekeeping','Security','Other'],'Electrical')}${selectField('Priority','priority',['Low','Medium','High'],'Medium')}</div><div class="mt-4">${field('Subject','subject',{placeholder:'Short description of the issue'})}</div><div class="mt-4">${textArea('Details','description','','Where is the issue and what is happening?')}</div><div class="modal-footer modal-form-footer">${modalButtons('Submit complaint')}</div></form>`});
+  modal({ title: 'Raise a complaint', subtitle: 'Give enough detail for the maintenance team.', body: `<form data-form="complaint"><div class="grid gap-4 sm:grid-cols-2">${selectField('Category', 'category', ['Electrical', 'Plumbing', 'Internet', 'Furniture', 'Housekeeping', 'Security', 'Other'], 'Electrical')}${selectField('Priority', 'priority', ['Low', 'Medium', 'High'], 'Medium')}</div><div class="mt-4">${field('Subject', 'subject', { placeholder: 'Short description of the issue' })}</div><div class="mt-4">${textArea('Details', 'description', '', 'Where is the issue and what is happening?')}</div><div class="modal-footer modal-form-footer">${modalButtons('Submit complaint')}</div></form>` });
 }
 
 function openComplaintUpdate(c) {
-  modal({title:'Update complaint',subtitle:`${c.student?.name||''} · ${c.subject}`,body:`<form data-form="complaint-status" data-id="${c._id}">${selectField('Status','status',['Open','In Progress','Resolved'],c.status)}<div class="mt-4">${textArea('Resolution / update','resolution',c.resolution||'','Work completed or next action',false)}</div><div class="modal-footer modal-form-footer">${modalButtons('Save update')}</div></form>`});
+  modal({ title: 'Update complaint', subtitle: `${c.student?.name || ''} · ${c.subject}`, body: `<form data-form="complaint-status" data-id="${c._id}">${selectField('Status', 'status', ['Open', 'In Progress', 'Resolved'], c.status)}<div class="mt-4">${textArea('Resolution / update', 'resolution', c.resolution || '', 'Work completed or next action', false)}</div><div class="modal-footer modal-form-footer">${modalButtons('Save update')}</div></form>` });
 }
 
 function openVisitorForm() {
-  const studentSelect=state.user.role==='warden'?`<div class="mb-4">${selectField('Student to visit','studentId',(state.data.students||[]).filter(s=>s.active).map(s=>[s._id,`${s.name} · ${s.studentId}`]))}</div>`:'';
-  modal({title:state.user.role==='warden'?'Add visitor record':'Request a visitor pass',subtitle:'Visitors must carry a valid identity document.',body:`<form data-form="visitor">${studentSelect}<div class="grid gap-4 sm:grid-cols-2">${field('Visitor name','visitorName')}${field('Relation','relation',{placeholder:'Father / Mother / Friend'})}${field('Phone number','phone')}${field('Visit date','visitDate',{type:'date',value:todayInput(1),min:todayInput(0)})}${field('Visit time','visitTime',{type:'time',value:'10:00'})}${field('Purpose','purpose',{placeholder:'Purpose of visit'})}</div><div class="modal-footer modal-form-footer">${modalButtons(state.user.role==='warden'?'Add record':'Request pass')}</div></form>`});
+  const studentSelect = state.user.role === 'warden' ? `<div class="mb-4">${selectField('Student to visit', 'studentId', (state.data.students || []).filter(s => s.active).map(s => [s._id, `${s.name} · ${s.studentId}`]))}</div>` : '';
+  modal({ title: state.user.role === 'warden' ? 'Add visitor record' : 'Request a visitor pass', subtitle: 'Visitors must carry a valid identity document.', body: `<form data-form="visitor">${studentSelect}<div class="grid gap-4 sm:grid-cols-2">${field('Visitor name', 'visitorName')}${field('Relation', 'relation', { placeholder: 'Father / Mother / Friend' })}${field('Phone number', 'phone')}${field('Visit date', 'visitDate', { type: 'date', value: todayInput(1), min: todayInput(0) })}${field('Visit time', 'visitTime', { type: 'time', value: '10:00' })}${field('Purpose', 'purpose', { placeholder: 'Purpose of visit' })}</div><div class="modal-footer modal-form-footer">${modalButtons(state.user.role === 'warden' ? 'Add record' : 'Request pass')}</div></form>` });
 }
 
 function openPasswordForm() {
-  modal({title:'Change password',subtitle:'Choose a strong password with at least 8 characters.',size:'modal-sm',body:`<form data-form="password">${field('Current password','currentPassword',{type:'password'})}<div class="mt-4">${field('New password','newPassword',{type:'password',min:8})}</div><div class="mt-4">${field('Confirm new password','confirmPassword',{type:'password',min:8})}</div><div class="modal-footer modal-form-footer">${modalButtons('Change password')}</div></form>`});
+  modal({ title: 'Change password', subtitle: 'Choose a strong password with at least 8 characters.', size: 'modal-sm', body: `<form data-form="password">${field('Current password', 'currentPassword', { type: 'password' })}<div class="mt-4">${field('New password', 'newPassword', { type: 'password', min: 8 })}</div><div class="mt-4">${field('Confirm new password', 'confirmPassword', { type: 'password', min: 8 })}</div><div class="modal-footer modal-form-footer">${modalButtons('Change password')}</div></form>` });
 }
 
 function showReceipt(fee) {
-  modal({title:'Payment receipt',subtitle:'Smart Campus System digital payment record',size:'modal-sm',body:`<div class="text-center"><div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">${icon('check',25)}</div><h3 class="mt-4 text-lg font-black text-navy-950">Payment successful</h3><p class="mt-1 text-xs text-slate-500">${esc(fee.title)}</p></div><div class="mt-6 space-y-3 rounded-2xl bg-slate-50 p-4 text-xs"><div class="flex justify-between"><span class="text-slate-500">Amount</span><b class="text-navy-950">${money(fee.amount)}</b></div><div class="flex justify-between"><span class="text-slate-500">Paid on</span><b class="text-navy-950">${formatDate(fee.paidAt)}</b></div><div class="flex justify-between gap-4"><span class="text-slate-500">Transaction ID</span><b class="break-all text-right text-navy-950">${esc(fee.transactionId||'—')}</b></div></div><button class="btn-secondary mt-5 w-full" data-action="copy-transaction" data-value="${esc(fee.transactionId||'')}">${icon('copy',16)} Copy transaction ID</button>`});
+  modal({ title: 'Payment receipt', subtitle: 'Smart Campus System digital payment record', size: 'modal-sm', body: `<div class="text-center"><div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">${icon('check', 25)}</div><h3 class="mt-4 text-lg font-black text-navy-950">Payment successful</h3><p class="mt-1 text-xs text-slate-500">${esc(fee.title)}</p></div><div class="mt-6 space-y-3 rounded-2xl bg-slate-50 p-4 text-xs"><div class="flex justify-between"><span class="text-slate-500">Amount</span><b class="text-navy-950">${money(fee.amount)}</b></div><div class="flex justify-between"><span class="text-slate-500">Paid on</span><b class="text-navy-950">${formatDate(fee.paidAt)}</b></div><div class="flex justify-between gap-4"><span class="text-slate-500">Transaction ID</span><b class="break-all text-right text-navy-950">${esc(fee.transactionId || '—')}</b></div></div><button class="btn-secondary mt-5 w-full" data-action="copy-transaction" data-value="${esc(fee.transactionId || '')}">${icon('copy', 16)} Copy transaction ID</button>` });
 }
 
 async function submitForm(form) {
-  const type=form.dataset.form; const data=formPayload(form); const button=$('[data-submit-button]',form); const original=button?.innerHTML;
-  if(button){button.disabled=true;button.innerHTML=`<span class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span> Please wait`}
+  const type = form.dataset.form; const data = formPayload(form); const button = $('[data-submit-button]', form); const original = button?.innerHTML;
+  if (button) { button.disabled = true; button.innerHTML = `<span class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span> Please wait` }
   try {
     let result;
-    if(type==='room'){result=await api(`/api/rooms${form.dataset.id?`/${form.dataset.id}`:''}`,{method:form.dataset.id?'PUT':'POST',body:JSON.stringify(data)});}
-    else if(type==='allocation'){result=await api(`/api/rooms/${form.dataset.id}/allocate`,{method:'POST',body:JSON.stringify(data)});}
-    else if(type==='student'){result=await api(`/api/students${form.dataset.id?`/${form.dataset.id}`:''}`,{method:form.dataset.id?'PUT':'POST',body:JSON.stringify(data)});}
-    else if(type==='leave'){result=await api('/api/leaves',{method:'POST',body:JSON.stringify(data)});}
-    else if(type==='leave-decision'){result=await api(`/api/leaves/${form.dataset.id}/status`,{method:'PATCH',body:JSON.stringify({...data,status:form.dataset.decision})});}
-    else if(type==='fee'){result=await api('/api/fees',{method:'POST',body:JSON.stringify(data)});}
-    else if(type==='fee-status'){result=await api(`/api/fees/${form.dataset.id}/status`,{method:'PATCH',body:JSON.stringify(data)});}
-    else if(type==='complaint'){result=await api('/api/complaints',{method:'POST',body:JSON.stringify(data)});}
-    else if(type==='complaint-status'){result=await api(`/api/complaints/${form.dataset.id}/status`,{method:'PATCH',body:JSON.stringify(data)});}
-    else if(type==='visitor'){result=await api('/api/visitors',{method:'POST',body:JSON.stringify(data)});}
-    else if(type==='profile'){result=await api('/api/profile',{method:'PUT',body:JSON.stringify(data)});state.user={...state.user,...result.user};setupApp();}
-    else if(type==='password'){if(data.newPassword!==data.confirmPassword)throw new Error('New passwords do not match.');result=await api('/api/profile/password',{method:'PUT',body:JSON.stringify(data)});}
+    if (type === 'room') { result = await api(`/api/rooms${form.dataset.id ? `/${form.dataset.id}` : ''}`, { method: form.dataset.id ? 'PUT' : 'POST', body: JSON.stringify(data) }); }
+    else if (type === 'allocation') { result = await api(`/api/rooms/${form.dataset.id}/allocate`, { method: 'POST', body: JSON.stringify(data) }); }
+    else if (type === 'student') { result = await api(`/api/students${form.dataset.id ? `/${form.dataset.id}` : ''}`, { method: form.dataset.id ? 'PUT' : 'POST', body: JSON.stringify(data) }); }
+    else if (type === 'leave') { result = await api('/api/leaves', { method: 'POST', body: JSON.stringify(data) }); }
+    else if (type === 'leave-decision') { result = await api(`/api/leaves/${form.dataset.id}/status`, { method: 'PATCH', body: JSON.stringify({ ...data, status: form.dataset.decision }) }); }
+    else if (type === 'fee') { result = await api('/api/fees', { method: 'POST', body: JSON.stringify(data) }); }
+    else if (type === 'fee-status') { result = await api(`/api/fees/${form.dataset.id}/status`, { method: 'PATCH', body: JSON.stringify(data) }); }
+    else if (type === 'complaint') { result = await api('/api/complaints', { method: 'POST', body: JSON.stringify(data) }); }
+    else if (type === 'complaint-status') { result = await api(`/api/complaints/${form.dataset.id}/status`, { method: 'PATCH', body: JSON.stringify(data) }); }
+    else if (type === 'visitor') { result = await api('/api/visitors', { method: 'POST', body: JSON.stringify(data) }); }
+    else if (type === 'profile') { result = await api('/api/profile', { method: 'PUT', body: JSON.stringify(data) }); state.user = { ...state.user, ...result.user }; setupApp(); }
+    else if (type === 'password') { if (data.newPassword !== data.confirmPassword) throw new Error('New passwords do not match.'); result = await api('/api/profile/password', { method: 'PUT', body: JSON.stringify(data) }); }
     toast(result.message); closeModal();
-    if(type==='profile')renderProfile(); else if(type==='password'){} else { notifyPortalSync(type); await navigate(state.view); }
-  } catch(error){toast(error.message,'error');if(button){button.disabled=false;button.innerHTML=original;}}
+    if (type === 'profile') renderProfile(); else if (type === 'password') { } else { notifyPortalSync(type); await navigate(state.view, { fresh: true }); }
+  } catch (error) { toast(error.message, 'error'); if (button) { button.disabled = false; button.innerHTML = original; } }
 }
 
 async function handleAction(action, element, clickTarget) {
-  const idValue=element.dataset.id;
+  const idValue = element.dataset.id;
   try {
-    if(action==='open-sidebar')openSidebar();
-    else if(action==='close-sidebar')closeSidebar();
-    else if(action==='close-modal')closeModal();
-    else if(action==='modal-backdrop' && element === clickTarget)closeModal();
-    else if(action==='logout')await logout();
-    else if(action==='profile')navigate('profile');
-    else if(action==='notifications'){toast(state.user.role==='warden'?'Pending leave and complaint items are highlighted on your overview.':'New approval and payment updates appear on your dashboard.','info');$('#notificationDot').classList.add('hidden');}
-    else if(action==='add-room')openRoomForm();
-    else if(action==='edit-room')openRoomForm(state.data.rooms.find(x=>String(x._id)===idValue));
-    else if(action==='room-details')openRoomDetails(state.data.rooms.find(x=>String(x._id)===idValue));
-    else if(action==='allocate-room'){const room=state.data.rooms.find(x=>String(x._id)===idValue);if(room.status==='Maintenance')return toast('Finish maintenance before allocating this room.','error');if(room.vacantBeds<1)return toast('This room has no vacant beds.','error');openAllocation(room);}
-    else if(action==='delete-room'){const room=state.data.rooms.find(x=>String(x._id)===idValue);if(await confirmAction({title:'Delete this room?',message:`Room ${room.number} will be permanently removed from inventory.`,confirmText:'Delete room',danger:true})){const r=await api(`/api/rooms/${idValue}`,{method:'DELETE'});toast(r.message);notifyPortalSync('rooms');navigate('rooms');}}
-    else if(action==='remove-allocation'){if(await confirmAction({title:'Remove room allocation?',message:'The student will become unallocated until a new room is assigned.',confirmText:'Remove',danger:true})){const r=await api(`/api/rooms/${element.dataset.room}/allocate/${idValue}`,{method:'DELETE'});toast(r.message);closeModal();notifyPortalSync('rooms');navigate('rooms');}}
-    else if(action==='add-student')openStudentForm();
-    else if(action==='edit-student')openStudentForm(state.data.students.find(x=>String(x._id)===idValue));
-    else if(action==='view-student')openStudentDetails(state.data.students.find(x=>String(x._id)===idValue));
-    else if(action==='view-overview-student'){const s=(state.data.overviewStudents||[]).find(x=>String(x._id)===idValue);if(s)openStudentDetails(s);}
-    else if(action==='toggle-student'){const s=state.data.students.find(x=>String(x._id)===idValue);if(await confirmAction({title:`${s.active?'Deactivate':'Activate'} account?`,message:`${s.name} will ${s.active?'lose access to the student portal':'regain portal access'}.`,confirmText:s.active?'Deactivate':'Activate',danger:s.active})){const r=await api(`/api/students/${idValue}/status`,{method:'PATCH',body:JSON.stringify({active:!s.active})});toast(r.message);notifyPortalSync('students');navigate('students');}}
-    else if(action==='request-leave')openLeaveRequest();
-    else if(action==='decide-leave')openLeaveDecision(state.data.leaves.find(x=>String(x._id)===idValue),element.dataset.decision);
-    else if(action==='cancel-leave'){if(await confirmAction({title:'Cancel leave request?',message:'This pending application will be removed.',confirmText:'Cancel request',danger:true})){const r=await api(`/api/leaves/${idValue}`,{method:'DELETE'});toast(r.message);notifyPortalSync('leaves');navigate('leaves');}}
-    else if(action==='assign-fee')openFeeForm(element.dataset.student||'');
-    else if(action==='update-fee')openFeeStatus(state.data.fees.find(x=>String(x._id)===idValue));
-    else if(action==='pay-fee'){const f=state.data.fees.find(x=>String(x._id)===idValue);if(await confirmAction({title:`Pay ${money(f.amount)}?`,message:`This demo records payment for “${f.title}” and generates a transaction ID. No real money is charged.`,confirmText:'Confirm payment'})){const r=await api(`/api/fees/${idValue}/pay`,{method:'PATCH',body:'{}'});toast(r.message);notifyPortalSync('fees');navigate('fees');}}
-    else if(action==='view-receipt')showReceipt(state.data.fees.find(x=>String(x._id)===idValue));
-    else if(action==='raise-complaint')openComplaintForm();
-    else if(action==='update-complaint')openComplaintUpdate(state.data.complaints.find(x=>String(x._id)===idValue));
-    else if(action==='request-visitor')openVisitorForm();
-    else if(action==='visitor-status'){const r=await api(`/api/visitors/${idValue}/status`,{method:'PATCH',body:JSON.stringify({status:element.dataset.status})});toast(r.message);notifyPortalSync('visitors');navigate('visitors');}
-    else if(action==='download-report'){
-      const type=element.dataset.type;
-      toast(`Preparing ${type} workbook…`,'info');
-      const token=getTabToken();
-      const res=await fetch(`/api/reports/${type}`,{credentials:'same-origin',headers:token?{Authorization:`Bearer ${token}`}:{}});
-      if(!res.ok){let msg='Unable to download report.';try{msg=(await res.json()).message||msg;}catch(_){}throw new Error(msg);}
-      const blob=await res.blob();
-      const url=URL.createObjectURL(blob);
-      const a=document.createElement('a');
-      a.href=url;
-      a.download=`smartstay-${type}-${new Date().toISOString().slice(0,10)}.xlsx`;
+    if (action === 'open-sidebar') openSidebar();
+    else if (action === 'close-sidebar') closeSidebar();
+    else if (action === 'close-modal') closeModal();
+    else if (action === 'modal-backdrop' && element === clickTarget) closeModal();
+    else if (action === 'logout') await logout();
+    else if (action === 'profile') navigate('profile');
+    else if (action === 'notifications') { toast(state.user.role === 'warden' ? 'Pending leave and complaint items are highlighted on your overview.' : 'New approval and payment updates appear on your dashboard.', 'info'); $('#notificationDot').classList.add('hidden'); }
+    else if (action === 'add-room') openRoomForm();
+    else if (action === 'edit-room') openRoomForm(state.data.rooms.find(x => String(x._id) === idValue));
+    else if (action === 'room-details') openRoomDetails(state.data.rooms.find(x => String(x._id) === idValue));
+    else if (action === 'allocate-room') { const room = state.data.rooms.find(x => String(x._id) === idValue); if (room.status === 'Maintenance') return toast('Finish maintenance before allocating this room.', 'error'); if (room.vacantBeds < 1) return toast('This room has no vacant beds.', 'error'); openAllocation(room); }
+    else if (action === 'delete-room') { const room = state.data.rooms.find(x => String(x._id) === idValue); if (await confirmAction({ title: 'Delete this room?', message: `Room ${room.number} will be permanently removed from inventory.`, confirmText: 'Delete room', danger: true })) { const r = await api(`/api/rooms/${idValue}`, { method: 'DELETE' }); toast(r.message); notifyPortalSync('rooms'); navigate('rooms', { fresh: true }); } }
+    else if (action === 'remove-allocation') { if (await confirmAction({ title: 'Remove room allocation?', message: 'The student will become unallocated until a new room is assigned.', confirmText: 'Remove', danger: true })) { const r = await api(`/api/rooms/${element.dataset.room}/allocate/${idValue}`, { method: 'DELETE' }); toast(r.message); closeModal(); notifyPortalSync('rooms'); navigate('rooms', { fresh: true }); } }
+    else if (action === 'add-student') openStudentForm();
+    else if (action === 'edit-student') openStudentForm(state.data.students.find(x => String(x._id) === idValue));
+    else if (action === 'view-student') openStudentDetails(state.data.students.find(x => String(x._id) === idValue));
+    else if (action === 'view-overview-student') { const s = (state.data.overviewStudents || []).find(x => String(x._id) === idValue); if (s) openStudentDetails(s); }
+    else if (action === 'toggle-student') { const s = state.data.students.find(x => String(x._id) === idValue); if (await confirmAction({ title: `${s.active ? 'Deactivate' : 'Activate'} account?`, message: `${s.name} will ${s.active ? 'lose access to the student portal' : 'regain portal access'}.`, confirmText: s.active ? 'Deactivate' : 'Activate', danger: s.active })) { const r = await api(`/api/students/${idValue}/status`, { method: 'PATCH', body: JSON.stringify({ active: !s.active }) }); toast(r.message); notifyPortalSync('students'); navigate('students', { fresh: true }); } }
+    else if (action === 'request-leave') openLeaveRequest();
+    else if (action === 'decide-leave') openLeaveDecision(state.data.leaves.find(x => String(x._id) === idValue), element.dataset.decision);
+    else if (action === 'cancel-leave') { if (await confirmAction({ title: 'Cancel leave request?', message: 'This pending application will be removed.', confirmText: 'Cancel request', danger: true })) { const r = await api(`/api/leaves/${idValue}`, { method: 'DELETE' }); toast(r.message); notifyPortalSync('leaves'); navigate('leaves', { fresh: true }); } }
+    else if (action === 'assign-fee') openFeeForm(element.dataset.student || '');
+    else if (action === 'update-fee') openFeeStatus(state.data.fees.find(x => String(x._id) === idValue));
+    else if (action === 'pay-fee') { const f = state.data.fees.find(x => String(x._id) === idValue); if (await confirmAction({ title: `Pay ${money(f.amount)}?`, message: `This demo records payment for “${f.title}” and generates a transaction ID. No real money is charged.`, confirmText: 'Confirm payment' })) { const r = await api(`/api/fees/${idValue}/pay`, { method: 'PATCH', body: '{}' }); toast(r.message); notifyPortalSync('fees'); navigate('fees', { fresh: true }); } }
+    else if (action === 'view-receipt') showReceipt(state.data.fees.find(x => String(x._id) === idValue));
+    else if (action === 'raise-complaint') openComplaintForm();
+    else if (action === 'update-complaint') openComplaintUpdate(state.data.complaints.find(x => String(x._id) === idValue));
+    else if (action === 'request-visitor') openVisitorForm();
+    else if (action === 'visitor-status') { const r = await api(`/api/visitors/${idValue}/status`, { method: 'PATCH', body: JSON.stringify({ status: element.dataset.status }) }); toast(r.message); notifyPortalSync('visitors'); navigate('visitors', { fresh: true }); }
+    else if (action === 'download-report') {
+      const type = element.dataset.type;
+      toast(`Preparing ${type} workbook…`, 'info');
+      const token = getTabToken();
+      const res = await fetch(`/api/reports/${type}`, { credentials: 'same-origin', headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (!res.ok) { let msg = 'Unable to download report.'; try { msg = (await res.json()).message || msg; } catch (_) { } throw new Error(msg); }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `smartstay-${type}-${new Date().toISOString().slice(0, 10)}.xlsx`;
       document.body.append(a);
       a.click();
       a.remove();
-      setTimeout(()=>URL.revokeObjectURL(url),1000);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
-    else if(action==='change-password')openPasswordForm();
-    else if(action==='copy-transaction'){await navigator.clipboard.writeText(element.dataset.value);toast('Transaction ID copied.');}
-    else if(action==='toggle-password'){const input=$('#loginPassword');input.type=input.type==='password'?'text':'password';element.innerHTML=icon(input.type==='password'?'eye':'eye-off');}
-    else if(action==='use-demo')fillDemo();
-    else if(action==='forgot-password')modal({title:'Password assistance',subtitle:'Demo recovery information',size:'modal-sm',body:`<div class="flex gap-3 rounded-xl bg-sky-50 p-4 text-sky-800"><div>${icon('info',19)}</div><p class="text-xs leading-5">For this mini project, use the demo credentials shown below the login form. In production, connect this action to an email OTP or administrator-assisted reset flow.</p></div>`});
-  }catch(error){toast(error.message,'error');}
+    else if (action === 'change-password') openPasswordForm();
+    else if (action === 'copy-transaction') { await navigator.clipboard.writeText(element.dataset.value); toast('Transaction ID copied.'); }
+    else if (action === 'toggle-password') { const input = $('#loginPassword'); input.type = input.type === 'password' ? 'text' : 'password'; element.innerHTML = icon(input.type === 'password' ? 'eye' : 'eye-off'); }
+    else if (action === 'use-demo') fillDemo();
+    else if (action === 'forgot-password') modal({ title: 'Password assistance', subtitle: 'Demo recovery information', size: 'modal-sm', body: `<div class="flex gap-3 rounded-xl bg-sky-50 p-4 text-sky-800"><div>${icon('info', 19)}</div><p class="text-xs leading-5">For this mini project, use the demo credentials shown below the login form. In production, connect this action to an email OTP or administrator-assisted reset flow.</p></div>` });
+  } catch (error) { toast(error.message, 'error'); }
 }
 
 function openSidebar() {
@@ -1100,36 +1127,36 @@ function closeSidebar() {
 }
 
 function fillDemo() {
-  const role=state.loginRole; $('#loginEmail').value=role==='warden'?'warden@smartstay.edu':'dhanush@smartstay.edu'; $('#loginPassword').value=role==='warden'?'Warden@123':'Student@123'; $('#loginPassword').focus();
+  const role = state.loginRole; $('#loginEmail').value = role === 'warden' ? 'warden@smartstay.edu' : 'dhanush@smartstay.edu'; $('#loginPassword').value = role === 'warden' ? 'Warden@123' : 'Student@123'; $('#loginPassword').focus();
 }
 
 function selectLoginRole(role) {
-  state.loginRole=role; $('#loginRole').value=role;
-  $$('[data-login-role]').forEach(b=>b.classList.toggle('active',b.dataset.loginRole===role));
-  $('#demoTitle').textContent=role==='warden'?'Warden demo':'Student demo';
-  $('#demoEmail').textContent=role==='warden'?'warden@smartstay.edu · Warden@123':'dhanush@smartstay.edu · Student@123';
+  state.loginRole = role; $('#loginRole').value = role;
+  $$('[data-login-role]').forEach(b => b.classList.toggle('active', b.dataset.loginRole === role));
+  $('#demoTitle').textContent = role === 'warden' ? 'Warden demo' : 'Student demo';
+  $('#demoEmail').textContent = role === 'warden' ? 'warden@smartstay.edu · Warden@123' : 'dhanush@smartstay.edu · Student@123';
 }
 
 async function login(event) {
-  event.preventDefault(); const button=$('#loginButton'); const original=button.innerHTML; button.disabled=true;button.innerHTML=`<span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span> Signing in…`;
-  try{
-    const email=$('#loginEmail').value.trim(); const result=await api('/api/auth/login',{method:'POST',body:JSON.stringify({email,password:$('#loginPassword').value,role:state.loginRole})});
-    if($('#rememberEmail').checked)localStorage.setItem('smartstay_email',email);else localStorage.removeItem('smartstay_email');
-    if(result.token) setTabToken(result.token);
-    state.user=result.user;state.view='overview';showApp();toast(`Welcome back, ${state.user.name.split(' ')[0]}.`);await navigate('overview');
-  }catch(error){toast(error.message,'error');}finally{button.disabled=false;button.innerHTML=original;hydrateIcons(button);}
+  event.preventDefault(); const button = $('#loginButton'); const original = button.innerHTML; button.disabled = true; button.innerHTML = `<span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span> Signing in…`;
+  try {
+    const email = $('#loginEmail').value.trim(); const result = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password: $('#loginPassword').value, role: state.loginRole }) });
+    if ($('#rememberEmail').checked) localStorage.setItem('smartstay_email', email); else localStorage.removeItem('smartstay_email');
+    if (result.token) setTabToken(result.token);
+    state.user = result.user; state.view = 'overview'; showApp(); toast(`Welcome back, ${state.user.name.split(' ')[0]}.`); await navigate('overview');
+  } catch (error) { toast(error.message, 'error'); } finally { button.disabled = false; button.innerHTML = original; hydrateIcons(button); }
 }
 
 async function logout() {
-  const okay=await confirmAction({title:'Sign out of Smart Campus System?',message:'Your secure session will end on this device.',confirmText:'Sign out'}); if(!okay)return;
-  try{await api('/api/auth/logout',{method:'POST',body:'{}'});}catch(_){}
+  const okay = await confirmAction({ title: 'Sign out of Smart Campus System?', message: 'Your secure session will end on this device.', confirmText: 'Sign out' }); if (!okay) return;
+  try { await api('/api/auth/logout', { method: 'POST', body: '{}' }); } catch (_) { }
   setTabToken('');
-  state.user=null;state.data={};showLogin();toast('You have been signed out.');
+  state.user = null; state.data = {}; showLogin(); toast('You have been signed out.');
 }
 
-function showLogin(){
+function showLogin() {
   setTabToken('');
-  state.user=null;$('#appScreen').classList.add('hidden');$('#loginScreen').classList.remove('hidden');closeModal();
+  state.user = null; $('#appScreen').classList.add('hidden'); $('#loginScreen').classList.remove('hidden'); closeModal();
   const node = $('#loginDbStatus');
   if (node) {
     node.classList.add('hidden');
@@ -1137,7 +1164,7 @@ function showLogin(){
   }
   refreshDbStatus();
 }
-function showApp(){$('#loginScreen').classList.add('hidden');$('#appScreen').classList.remove('hidden');setupApp();}
+function showApp() { $('#loginScreen').classList.add('hidden'); $('#appScreen').classList.remove('hidden'); setupApp(); }
 
 function setLoadingProgress(percent, statusText = '') {
   const bar = $('#loadingBar');
@@ -1150,10 +1177,8 @@ function hideLoadingScreen() {
   setLoadingProgress(100, 'READY');
   const screen = $('#loadingScreen');
   if (screen) {
-    setTimeout(() => {
-      screen.classList.add('fade-out');
-      setTimeout(() => screen.classList.add('hidden'), 380);
-    }, 120);
+    screen.classList.add('fade-out');
+    setTimeout(() => screen.classList.add('hidden'), 190);
   }
 }
 
@@ -1193,23 +1218,22 @@ function initLazyLoaders(scope = document) {
 async function initialize() {
   setLoadingProgress(30, 'INITIALIZING SMART CAMPUS…');
   hydrateIcons();
-  $('#loginForm').addEventListener('submit',login);
+  $('#loginForm').addEventListener('submit', login);
   const legacyEmails = { 'arun@smartstay.edu': 'dhanush@smartstay.edu', 'priya@smartstay.edu': 'aarthi@smartstay.edu', 'rahul@smartstay.edu': 'deepeesh@smartstay.edu', 'nisha@smartstay.edu': 'jeevitha@smartstay.edu', 'aisha@smartstay.edu': 'vishnupriya@smartstay.edu', 'vikram@smartstay.edu': 'saravanan@smartstay.edu', 'divya@smartstay.edu': 'sumitha@smartstay.edu', 'karthik@smartstay.edu': 'suganth@smartstay.edu' };
   let saved = localStorage.getItem('smartstay_email');
   if (saved && legacyEmails[saved.toLowerCase()]) {
     saved = legacyEmails[saved.toLowerCase()];
     localStorage.setItem('smartstay_email', saved);
   }
-  if(saved){$('#loginEmail').value=saved;$('#rememberEmail').checked=true;}
-  setLoadingProgress(60, 'CONNECTING TO SERVICES…');
-  await refreshDbStatus();
-  setInterval(refreshDbStatus, 20000);
-  try{
-    setLoadingProgress(85, 'LOADING PORTAL DATA…');
-    const result=await api('/api/auth/me');
-    if(result.user){if(result.token && !getTabToken()) setTabToken(result.token); state.user=result.user;state.view='overview';showApp();await navigate('overview');}
+  if (saved) { $('#loginEmail').value = saved; $('#rememberEmail').checked = true; }
+  setLoadingProgress(55, 'CONNECTING TO SERVICES…');
+  setInterval(refreshDbStatus, 30000);
+  try {
+    const [, result] = await Promise.all([refreshDbStatus(), api('/api/auth/me')]);
+    setLoadingProgress(90, 'LOADING PORTAL DATA…');
+    if (result.user) { if (result.token && !getTabToken()) setTabToken(result.token); state.user = result.user; state.view = 'overview'; showApp(); await navigate('overview', { fresh: true }); }
     else showLogin();
-  }catch(_){showLogin();}
+  } catch (_) { showLogin(); }
   finally {
     hideLoadingScreen();
   }
@@ -1224,7 +1248,21 @@ async function silentSync(source = 'poll', eventInfo = null) {
     const view = state.view;
     const prevRecentKey = JSON.stringify(state.data.dashboard?.recent?.[0] || null);
     const prevStatsKey = JSON.stringify(state.data.dashboard?.stats || null);
-    const dashboard = await api('/api/dashboard');
+    const modalOpen = Boolean($('#modalRoot')?.innerHTML || $('#confirmRoot')?.innerHTML);
+
+    const viewFetch = (() => {
+      if (modalOpen) return Promise.resolve(null);
+      if (view === 'visitors') return state.user.role === 'warden' ? Promise.all([api('/api/visitors'), api('/api/students')]) : api('/api/visitors');
+      if (view === 'leaves') return api('/api/leaves');
+      if (view === 'fees') return state.user.role === 'warden' ? Promise.all([api('/api/fees'), api('/api/students')]) : api('/api/fees');
+      if (view === 'complaints') return api('/api/complaints');
+      if (view === 'rooms') return Promise.all([api('/api/rooms'), api('/api/students')]);
+      if (view === 'room') return api('/api/rooms');
+      if (view === 'students') return api('/api/students');
+      return Promise.resolve(null);
+    })();
+
+    const [dashboard, viewPayload] = await Promise.all([api('/api/dashboard'), viewFetch]);
     const nextRecentKey = JSON.stringify(dashboard.recent?.[0] || null);
     const nextStatsKey = JSON.stringify(dashboard.stats || null);
     const dashboardChanged = prevRecentKey !== nextRecentKey || prevStatsKey !== nextStatsKey;
@@ -1237,8 +1275,7 @@ async function silentSync(source = 'poll', eventInfo = null) {
       }
     }
 
-    const modalOpen = Boolean($('#modalRoot')?.innerHTML || $('#confirmRoot')?.innerHTML);
-    if (modalOpen) return;
+    if (modalOpen || state.view !== view) return;
 
     const preserveSearchFocus = () => {
       const active = document.activeElement;
@@ -1262,59 +1299,60 @@ async function silentSync(source = 'poll', eventInfo = null) {
     if (view === 'overview' && dashboardChanged) {
       renderOverview(true);
       rerendered = true;
-    } else if (view === 'room') {
+    } else if (view === 'room' && viewPayload?.rooms) {
       const nextRoomId = dashboard.room?._id || null;
-      if (String(state.user.roomId || '') !== String(nextRoomId || '')) {
+      if (String(state.user.roomId || '') !== String(nextRoomId || '') || JSON.stringify(viewPayload.rooms) !== JSON.stringify(state.data.rooms)) {
         state.user.roomId = nextRoomId;
-        await renderMyRoom();
+        state.data.rooms = viewPayload.rooms;
+        await renderMyRoom(true);
         rerendered = true;
       }
-    } else if (view === 'visitors') {
-      const fresh = (await api('/api/visitors')).visitors;
-      if (JSON.stringify(fresh) !== JSON.stringify(state.data.visitors)) {
-        state.data.visitors = fresh;
+    } else if (view === 'visitors' && viewPayload) {
+      const freshVis = Array.isArray(viewPayload) ? viewPayload[0].visitors : viewPayload.visitors;
+      const freshStu = Array.isArray(viewPayload) ? viewPayload[1].students : null;
+      if (JSON.stringify(freshVis) !== JSON.stringify(state.data.visitors) || (freshStu && JSON.stringify(freshStu) !== JSON.stringify(state.data.students))) {
+        state.data.visitors = freshVis;
+        if (freshStu) state.data.students = freshStu;
         await renderVisitors(true);
         rerendered = true;
       }
-    } else if (view === 'leaves') {
-      const fresh = (await api('/api/leaves')).leaves;
-      if (JSON.stringify(fresh) !== JSON.stringify(state.data.leaves)) {
-        state.data.leaves = fresh;
+    } else if (view === 'leaves' && viewPayload?.leaves) {
+      if (JSON.stringify(viewPayload.leaves) !== JSON.stringify(state.data.leaves)) {
+        state.data.leaves = viewPayload.leaves;
         await renderLeaves(true);
         rerendered = true;
       }
-    } else if (view === 'fees') {
-      const fresh = (await api('/api/fees')).fees;
-      if (JSON.stringify(fresh) !== JSON.stringify(state.data.fees)) {
-        state.data.fees = fresh;
+    } else if (view === 'fees' && viewPayload) {
+      const freshFees = Array.isArray(viewPayload) ? viewPayload[0].fees : viewPayload.fees;
+      const freshStu = Array.isArray(viewPayload) ? viewPayload[1].students : null;
+      if (JSON.stringify(freshFees) !== JSON.stringify(state.data.fees) || (freshStu && JSON.stringify(freshStu) !== JSON.stringify(state.data.students))) {
+        state.data.fees = freshFees;
+        if (freshStu) state.data.students = freshStu;
         await renderFees(true);
         rerendered = true;
       }
-    } else if (view === 'complaints') {
-      const fresh = (await api('/api/complaints')).complaints;
-      if (JSON.stringify(fresh) !== JSON.stringify(state.data.complaints)) {
-        state.data.complaints = fresh;
+    } else if (view === 'complaints' && viewPayload?.complaints) {
+      if (JSON.stringify(viewPayload.complaints) !== JSON.stringify(state.data.complaints)) {
+        state.data.complaints = viewPayload.complaints;
         await renderComplaints(true);
         rerendered = true;
       }
-    } else if (view === 'rooms') {
-      const [rData, sData] = await Promise.all([api('/api/rooms'), api('/api/students')]);
+    } else if (view === 'rooms' && Array.isArray(viewPayload)) {
+      const [rData, sData] = viewPayload;
       if (JSON.stringify(rData.rooms) !== JSON.stringify(state.data.rooms) || JSON.stringify(sData.students) !== JSON.stringify(state.data.students)) {
         state.data.rooms = rData.rooms;
         state.data.students = sData.students;
         await renderRooms(true);
         rerendered = true;
       }
-    } else if (view === 'students') {
-      const fresh = (await api('/api/students')).students;
-      if (JSON.stringify(fresh) !== JSON.stringify(state.data.students)) {
-        state.data.students = fresh;
+    } else if (view === 'students' && viewPayload?.students) {
+      if (JSON.stringify(viewPayload.students) !== JSON.stringify(state.data.students)) {
+        state.data.students = viewPayload.students;
         await renderStudents(true);
         rerendered = true;
       }
     }
     if (rerendered) {
-      initLazyLoaders($('#appContent'));
       restoreSearchFocus(focusSnap);
       if (window.scrollY !== y) window.scrollTo({ top: y, behavior: 'auto' });
     }
@@ -1332,7 +1370,7 @@ window.addEventListener('storage', (e) => {
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && state.user) silentSync('focus'); });
 window.addEventListener('focus', () => { if (state.user) silentSync('focus'); });
-setInterval(() => { if (state.user && !document.hidden) silentSync('poll'); }, 4000);
+setInterval(() => { if (state.user && !document.hidden) silentSync('poll'); }, 6000);
 
 document.addEventListener('click', (event) => {
   const sidebar = $('#sidebar');
@@ -1381,9 +1419,9 @@ document.addEventListener('click', (event) => {
   const action = event.target.closest('[data-action]');
   if (action) handleAction(action.dataset.action, action, event.target);
 });
-document.addEventListener('submit',(event)=>{const form=event.target.closest('[data-form]');if(form){event.preventDefault();submitForm(form);}});
-document.addEventListener('keydown',(event)=>{if(event.key==='Escape'){if($('#confirmRoot').innerHTML)return;if($('#modalRoot').innerHTML)closeModal();else closeSidebar();}});
-window.addEventListener('resize',()=>{if(window.innerWidth>=1024)closeSidebar();});
+document.addEventListener('submit', (event) => { const form = event.target.closest('[data-form]'); if (form) { event.preventDefault(); submitForm(form); } });
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { if ($('#confirmRoot').innerHTML) return; if ($('#modalRoot').innerHTML) closeModal(); else closeSidebar(); } });
+window.addEventListener('resize', () => { if (window.innerWidth >= 1024) closeSidebar(); });
 
 initialize();
 ;

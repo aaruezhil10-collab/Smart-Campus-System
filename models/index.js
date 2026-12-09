@@ -74,6 +74,18 @@ const VisitorSchema = new mongoose.Schema({
   status: { type: String, enum: ['Pending', 'Approved', 'Checked In', 'Checked Out', 'Rejected'], default: 'Pending' }
 }, options);
 
+UserSchema.index({ role: 1, active: 1 });
+UserSchema.index({ roomId: 1 });
+RoomSchema.index({ gender: 1, status: 1 });
+LeaveSchema.index({ studentId: 1, createdAt: -1 });
+LeaveSchema.index({ status: 1, createdAt: -1 });
+FeeSchema.index({ studentId: 1, createdAt: -1 });
+FeeSchema.index({ status: 1, dueDate: 1 });
+ComplaintSchema.index({ studentId: 1, createdAt: -1 });
+ComplaintSchema.index({ status: 1, createdAt: -1 });
+VisitorSchema.index({ studentId: 1, createdAt: -1 });
+VisitorSchema.index({ status: 1, visitDate: -1 });
+
 module.exports = {
   User: mongoose.models.User || mongoose.model('User', UserSchema),
   Room: mongoose.models.Room || mongoose.model('Room', RoomSchema),

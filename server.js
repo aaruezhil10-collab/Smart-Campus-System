@@ -1,3 +1,4 @@
+const fs = require('fs');
 const path = require('path');
 const dns = require('dns');
 require('dotenv').config({ path: path.resolve(__dirname, '.env') });
@@ -6,7 +7,7 @@ require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 if (process.env.USE_CUSTOM_DNS === 'true') {
   try {
     dns.setServers(['8.8.8.8', '8.8.4.4']);
-  } catch (_) {}
+  } catch (_) { }
 }
 
 const express = require('express');
@@ -31,39 +32,18 @@ let mongoMode = false;
 app.set('trust proxy', 1);
 app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: false }));
 
-// Lightweight GZIP Compression Middleware for JSON & Static assets
+// Reliable GZIP Compression for JSON APIs (>= 1KB) without stream backpressure deadlocks
 app.use((req, res, next) => {
   const accept = req.headers['accept-encoding'] || '';
   if (!accept.includes('gzip')) return next();
-  const rawWrite = res.write;
-  const rawEnd = res.end;
-  let gzip;
-  res.write = function (chunk, encoding, cb) {
-    if (!gzip) {
-      const type = res.getHeader('Content-Type') || '';
-      if (/json|javascript|css|html|text|svg/i.test(String(type))) {
-        res.setHeader('Content-Encoding', 'gzip');
-        res.removeHeader('Content-Length');
-        gzip = zlib.createGzip({ level: 6 });
-        gzip.on('data', (data) => rawWrite.call(res, data));
-        gzip.on('end', () => rawEnd.call(res));
-      }
-    }
-    if (gzip) {
-      gzip.write(chunk, encoding, cb);
-    } else {
-      rawWrite.call(res, chunk, encoding, cb);
-    }
-  };
-  res.end = function (chunk, encoding, cb) {
-    if (chunk && gzip) {
-      gzip.write(chunk, encoding);
-      gzip.end(cb);
-    } else if (gzip) {
-      gzip.end(cb);
-    } else {
-      rawEnd.call(res, chunk, encoding, cb);
-    }
+  const origJson = res.json.bind(res);
+  res.json = function (body) {
+    const json = JSON.stringify(body);
+    if (Buffer.byteLength(json) < 1024) return origJson(body);
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Vary', 'Accept-Encoding');
+    return res.send(zlib.gzipSync(json, { level: 6 }));
   };
   next();
 });
@@ -72,8 +52,8 @@ app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 app.use('/api/auth/login', rateLimit({ windowMs: 15 * 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false }));
 
-// Middleware to ensure MongoDB Atlas connection on serverless requests
-app.use(async (_req, _res, next) => {
+// Only connect MongoDB for API requests so static assets serve immediately on cold starts
+app.use('/api', async (_req, _res, next) => {
   const uri = process.env.MONGODB_URI || MONGO_URI;
   if (uri && mongoose.connection.readyState < 1) {
     await ensureMongoConnected();
@@ -170,8 +150,12 @@ const mapName = { users: 'User', rooms: 'Room', leaves: 'Leave', fees: 'Fee', co
 const model = (collection) => Models[mapName[collection]];
 const nextId = (collection) => id(collection.slice(0, -1), memory[collection].length + 1 + Math.floor(Math.random() * 900));
 
-async function list(collection, query = {}) {
-  if (mongoMode) return model(collection).find(query).lean();
+async function list(collection, query = {}, select = '') {
+  if (mongoMode) {
+    const q = model(collection).find(query);
+    if (select) q.select(select);
+    return q.lean();
+  }
   return clone(memory[collection].filter((item) => Object.entries(query).every(([key, value]) => String(item[key] || '') === String(value))));
 }
 
@@ -218,20 +202,25 @@ function publicUser(user) {
 
 async function enrich(items) {
   if (!items || !items.length) return [];
-  const [users, rooms] = await Promise.all([list('users', { role: 'student' }), list('rooms')]);
+  const needsUsers = items.some((item) => item.studentId && item.role !== 'student');
+  const needsRooms = items.some((item) => item.roomId);
+  const [users, rooms] = await Promise.all([
+    needsUsers ? list('users', { role: 'student' }, '-password') : [],
+    needsRooms ? list('rooms') : []
+  ]);
   const userMap = new Map();
   for (let i = 0; i < users.length; i++) userMap.set(String(users[i]._id), publicUser(users[i]));
   const roomMap = new Map();
   for (let i = 0; i < rooms.length; i++) roomMap.set(String(rooms[i]._id), rooms[i]);
   return items.map((item) => ({
     ...item,
-    student: item.studentId ? userMap.get(String(item.studentId)) || null : undefined,
-    room: item.roomId ? roomMap.get(String(item.roomId)) || null : undefined
+    student: needsUsers && item.studentId ? userMap.get(String(item.studentId)) || null : undefined,
+    room: needsRooms && item.roomId ? roomMap.get(String(item.roomId)) || null : undefined
   }));
 }
 
 async function roomsWithOccupancy() {
-  const [rooms, students] = await Promise.all([list('rooms'), list('users', { role: 'student' })]);
+  const [rooms, students] = await Promise.all([list('rooms'), list('users', { role: 'student' }, '-password')]);
   const occupantMap = new Map();
   for (let i = 0; i < students.length; i++) {
     const s = students[i];
@@ -282,7 +271,20 @@ const normalizeProgramLevel = (value, course = '') => {
   return /^(M\.|MC|MB|MS|MT|MA|PG)/i.test(String(course || '').trim()) ? 'PG' : 'UG';
 };
 
-app.get('/api/health', (_req, res) => res.json({ status: 'ok', database: mongoMode ? 'MongoDB Atlas' : 'Demo data store', connected: mongoMode }));
+app.get('/api/health', async (_req, res) => {
+  const t0 = Date.now();
+  let healthy = !mongoMode || mongoose.connection.readyState === 1;
+  if (mongoMode && mongoose.connection.db) {
+    try { await mongoose.connection.db.admin().ping(); } catch (_) { healthy = false; }
+  }
+  res.json({
+    status: healthy ? 'ok' : 'degraded',
+    database: mongoMode ? 'MongoDB Atlas' : 'Demo data store',
+    connected: mongoMode && healthy,
+    latencyMs: Date.now() - t0,
+    uptimeSeconds: Math.round(process.uptime())
+  });
+});
 
 const LEGACY_STUDENT_EMAILS = {
   'arun@smartstay.edu': 'dhanush@smartstay.edu',
@@ -343,12 +345,12 @@ app.get('/api/auth/me', async (req, res) => {
 
 app.get('/api/dashboard', authenticate, async (req, res) => {
   const currentNow = new Date();
-  const [rooms, students, leaves, fees, complaints, visitors] = await Promise.all([
-    roomsWithOccupancy(), list('users', { role: 'student' }), list('leaves'), list('fees'), list('complaints'), list('visitors')
-  ]);
-  for (const fee of fees) if (fee.status === 'Pending' && new Date(fee.dueDate) < currentNow) fee.status = 'Overdue';
-  const studentNameById = new Map(students.map((s) => [String(s._id), s.name || 'Student']));
   if (req.user.role === 'warden') {
+    const [rooms, students, leaves, fees, complaints, visitors] = await Promise.all([
+      roomsWithOccupancy(), list('users', { role: 'student' }, '-password'), list('leaves'), list('fees'), list('complaints'), list('visitors')
+    ]);
+    for (const fee of fees) if (fee.status === 'Pending' && new Date(fee.dueDate) < currentNow) fee.status = 'Overdue';
+    const studentNameById = new Map(students.map((s) => [String(s._id), s.name || 'Student']));
     const activeStudents = students.filter((s) => s.active);
     const enrichedStudents = (await enrich(students.map(publicUser))).map((s) => ({
       ...s,
@@ -395,12 +397,21 @@ app.get('/api/dashboard', authenticate, async (req, res) => {
     });
   }
 
-  const mine = (items) => items.filter((item) => String(item.studentId) === String(req.user._id));
-  const myFees = mine(fees);
-  const myLeaves = mine(leaves);
-  const myComplaints = mine(complaints);
-  const myVisitors = mine(visitors);
-  const myRoom = rooms.find((r) => String(r._id) === String(req.user.roomId)) || null;
+  const studentQuery = { studentId: req.user._id };
+  const [myRoomRaw, roommates, myLeaves, myFees, myComplaints, myVisitors] = await Promise.all([
+    req.user.roomId ? findById('rooms', req.user.roomId) : null,
+    req.user.roomId ? list('users', { role: 'student', roomId: req.user.roomId }, '_id name studentId') : [],
+    list('leaves', studentQuery),
+    list('fees', studentQuery),
+    list('complaints', studentQuery),
+    list('visitors', studentQuery)
+  ]);
+  for (const fee of myFees) if (fee.status === 'Pending' && new Date(fee.dueDate) < currentNow) fee.status = 'Overdue';
+  const myRoom = myRoomRaw ? {
+    ...myRoomRaw,
+    occupiedBeds: roommates.length,
+    vacantBeds: Math.max(0, myRoomRaw.capacity - roommates.length)
+  } : null;
   const studentRecent = [
     ...myVisitors.map((x) => ({ type: 'visitor', view: 'visitors', title: `Visitor pass · ${x.visitorName} (${x.relation})`, status: x.status, at: x.updatedAt || x.createdAt })),
     ...myLeaves.map((x) => ({ type: 'leave', view: 'leaves', title: `Leave · ${x.destination}${x.wardenNote ? ` — ${x.wardenNote}` : ''}`, status: x.status, at: x.updatedAt || x.createdAt })),
@@ -499,9 +510,18 @@ app.delete('/api/rooms/:id/allocate/:studentId', authenticate, allow('warden'), 
   res.json({ message: 'Room allocation removed.' });
 });
 
+async function enrichForUser(req, items) {
+  if (!items || !items.length) return [];
+  if (req.user.role === 'student') {
+    const me = publicUser(req.user);
+    return items.map((item) => ({ ...item, student: me }));
+  }
+  return enrich(items);
+}
+
 // Students
 app.get('/api/students', authenticate, allow('warden'), async (_req, res) => {
-  const students = (await enrich((await list('users', { role: 'student' })).map(publicUser))).map((s) => ({
+  const students = (await enrich(await list('users', { role: 'student' }, '-password'))).map((s) => ({
     ...s,
     programLevel: normalizeProgramLevel(s.programLevel, s.course)
   }));
@@ -565,9 +585,9 @@ app.put('/api/profile/password', authenticate, async (req, res) => {
 
 // Leaves
 app.get('/api/leaves', authenticate, async (req, res) => {
-  let items = await list('leaves');
-  if (req.user.role === 'student') items = items.filter((x) => String(x.studentId) === String(req.user._id));
-  res.json({ leaves: await enrich(items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))) });
+  const query = req.user.role === 'student' ? { studentId: req.user._id } : {};
+  const items = await list('leaves', query);
+  res.json({ leaves: await enrichForUser(req, items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))) });
 });
 app.post('/api/leaves', authenticate, allow('student'), async (req, res) => {
   const missing = required(req.body, ['fromDate', 'toDate', 'reason', 'destination', 'emergencyContact']);
@@ -591,10 +611,11 @@ app.delete('/api/leaves/:id', authenticate, allow('student'), async (req, res) =
 
 // Fees
 app.get('/api/fees', authenticate, async (req, res) => {
-  let items = await list('fees');
-  for (const fee of items) if (fee.status === 'Pending' && new Date(fee.dueDate) < new Date()) fee.status = 'Overdue';
-  if (req.user.role === 'student') items = items.filter((x) => String(x.studentId) === String(req.user._id));
-  res.json({ fees: await enrich(items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))) });
+  const query = req.user.role === 'student' ? { studentId: req.user._id } : {};
+  const items = await list('fees', query);
+  const currentNow = new Date();
+  for (const fee of items) if (fee.status === 'Pending' && new Date(fee.dueDate) < currentNow) fee.status = 'Overdue';
+  res.json({ fees: await enrichForUser(req, items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))) });
 });
 app.post('/api/fees', authenticate, allow('warden'), async (req, res) => {
   const missing = required(req.body, ['studentId', 'title', 'amount', 'dueDate']);
@@ -620,9 +641,9 @@ app.patch('/api/fees/:id/status', authenticate, allow('warden'), async (req, res
 
 // Complaints
 app.get('/api/complaints', authenticate, async (req, res) => {
-  let items = await list('complaints');
-  if (req.user.role === 'student') items = items.filter((x) => String(x.studentId) === String(req.user._id));
-  res.json({ complaints: await enrich(items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))) });
+  const query = req.user.role === 'student' ? { studentId: req.user._id } : {};
+  const items = await list('complaints', query);
+  res.json({ complaints: await enrichForUser(req, items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))) });
 });
 app.post('/api/complaints', authenticate, allow('student'), async (req, res) => {
   const missing = required(req.body, ['category', 'subject', 'description', 'priority']);
@@ -638,9 +659,9 @@ app.patch('/api/complaints/:id/status', authenticate, allow('warden'), async (re
 
 // Visitors
 app.get('/api/visitors', authenticate, async (req, res) => {
-  let items = await list('visitors');
-  if (req.user.role === 'student') items = items.filter((x) => String(x.studentId) === String(req.user._id));
-  res.json({ visitors: await enrich(items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))) });
+  const query = req.user.role === 'student' ? { studentId: req.user._id } : {};
+  const items = await list('visitors', query);
+  res.json({ visitors: await enrichForUser(req, items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))) });
 });
 app.post('/api/visitors', authenticate, async (req, res) => {
   const missing = required(req.body, ['visitorName', 'relation', 'phone', 'visitDate', 'visitTime', 'purpose']);
@@ -669,12 +690,12 @@ app.get('/api/reports/:type', authenticate, allow('warden'), async (req, res) =>
   workbook.created = new Date();
   const sheet = workbook.addWorksheet(type[0].toUpperCase() + type.slice(1));
   const columns = {
-    students: [['Student ID','studentId'],['Name','name'],['Gender','gender'],['Program','programLevel'],['Email','email'],['Phone','phone'],['Course','course'],['Year','year'],['Room','room.number'],['Guardian','guardianName'],['Guardian Phone','guardianPhone'],['Status','active']],
-    rooms: [['Room','number'],['Block','block'],['Floor','floor'],['Type','type'],['Gender','gender'],['Capacity','capacity'],['Occupied','occupiedBeds'],['Vacant','vacantBeds'],['Status','status']],
-    fees: [['Student ID','student.studentId'],['Student','student.name'],['Fee','title'],['Amount','amount'],['Due Date','dueDate'],['Status','status'],['Transaction ID','transactionId']],
-    leaves: [['Student ID','student.studentId'],['Student','student.name'],['From','fromDate'],['To','toDate'],['Reason','reason'],['Destination','destination'],['Status','status'],['Warden Note','wardenNote']],
-    complaints: [['Student ID','student.studentId'],['Student','student.name'],['Category','category'],['Subject','subject'],['Priority','priority'],['Status','status'],['Resolution','resolution']],
-    visitors: [['Student','student.name'],['Visitor','visitorName'],['Relation','relation'],['Phone','phone'],['Visit Date','visitDate'],['Time','visitTime'],['Purpose','purpose'],['Status','status']]
+    students: [['Student ID', 'studentId'], ['Name', 'name'], ['Gender', 'gender'], ['Program', 'programLevel'], ['Email', 'email'], ['Phone', 'phone'], ['Course', 'course'], ['Year', 'year'], ['Room', 'room.number'], ['Guardian', 'guardianName'], ['Guardian Phone', 'guardianPhone'], ['Status', 'active']],
+    rooms: [['Room', 'number'], ['Block', 'block'], ['Floor', 'floor'], ['Type', 'type'], ['Gender', 'gender'], ['Capacity', 'capacity'], ['Occupied', 'occupiedBeds'], ['Vacant', 'vacantBeds'], ['Status', 'status']],
+    fees: [['Student ID', 'student.studentId'], ['Student', 'student.name'], ['Fee', 'title'], ['Amount', 'amount'], ['Due Date', 'dueDate'], ['Status', 'status'], ['Transaction ID', 'transactionId']],
+    leaves: [['Student ID', 'student.studentId'], ['Student', 'student.name'], ['From', 'fromDate'], ['To', 'toDate'], ['Reason', 'reason'], ['Destination', 'destination'], ['Status', 'status'], ['Warden Note', 'wardenNote']],
+    complaints: [['Student ID', 'student.studentId'], ['Student', 'student.name'], ['Category', 'category'], ['Subject', 'subject'], ['Priority', 'priority'], ['Status', 'status'], ['Resolution', 'resolution']],
+    visitors: [['Student', 'student.name'], ['Visitor', 'visitorName'], ['Relation', 'relation'], ['Phone', 'phone'], ['Visit Date', 'visitDate'], ['Time', 'visitTime'], ['Purpose', 'purpose'], ['Status', 'status']]
   }[type];
   const getNested = (obj, key) => key.split('.').reduce((value, part) => value?.[part], obj);
   sheet.columns = columns.map(([header, key]) => ({ header, key, width: Math.max(14, header.length + 4) }));
@@ -700,7 +721,41 @@ app.get('/api/reports/:type', authenticate, allow('warden'), async (req, res) =>
   res.end();
 });
 
-app.use(express.static(path.join(__dirname, 'public'), {
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const STATIC_GZIP_CACHE = new Map();
+const STATIC_MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.svg': 'image/svg+xml' };
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  if (!(req.headers['accept-encoding'] || '').includes('gzip')) return next();
+  const relPath = req.path === '/' ? '/index.html' : req.path;
+  const ext = path.extname(relPath).toLowerCase();
+  if (!STATIC_MIME[ext]) return next();
+  const fullPath = path.resolve(PUBLIC_DIR, `.${relPath}`);
+  if (!fullPath.startsWith(PUBLIC_DIR + path.sep)) return next();
+  fs.stat(fullPath, (err, stat) => {
+    if (err || !stat.isFile()) return next();
+    let cached = STATIC_GZIP_CACHE.get(fullPath);
+    if (!cached || cached.mtimeMs !== stat.mtimeMs) {
+      try {
+        cached = { mtimeMs: stat.mtimeMs, gz: zlib.gzipSync(fs.readFileSync(fullPath), { level: 6 }) };
+        STATIC_GZIP_CACHE.set(fullPath, cached);
+      } catch (_) {
+        return next();
+      }
+    }
+    res.setHeader('Content-Type', STATIC_MIME[ext]);
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Vary', 'Accept-Encoding');
+    if ((req.query.v || process.env.NODE_ENV === 'production') && /\.(css|js|svg)$/i.test(fullPath)) {
+      res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=2592000');
+    } else {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+    return req.method === 'HEAD' ? res.status(200).end() : res.send(cached.gz);
+  });
+});
+
+app.use(express.static(PUBLIC_DIR, {
   maxAge: process.env.NODE_ENV === 'production' ? '1d' : 0,
   setHeaders: (res, filePath) => {
     if (process.env.NODE_ENV === 'production' && /\.(css|js|svg|png|jpg|ico)$/i.test(filePath)) {
@@ -757,8 +812,10 @@ async function ensureMongoConnected() {
     isConnecting = (async () => {
       try {
         await mongoose.connect(uri, {
-          serverSelectionTimeoutMS: 8000,
-          connectTimeoutMS: 10000,
+          maxPoolSize: 10,
+          serverSelectionTimeoutMS: 5000,
+          connectTimeoutMS: 8000,
+          socketTimeoutMS: 20000
         });
         mongoMode = true;
         await seedMongo();
